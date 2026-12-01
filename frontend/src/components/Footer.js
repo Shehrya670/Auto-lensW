@@ -1,52 +1,46 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { FaFacebook, FaTwitter, FaInstagram, FaLinkedin } from 'react-icons/fa';
+import { BrandWordmark } from './brand/BrandMark';
 
 function Footer() {
     return (
         <footer className="footer">
             <div className="footer-content">
                 <div className="footer-brand">
-                    <h3>🚗 Auto Lens</h3>
-                    <p>Your trusted car marketplace with smart features and verified listings across Pakistan.</p>
-                    <div className="social-links">
-                        <button className="social-btn" aria-label="Facebook"><FaFacebook /></button>
-                        <button className="social-btn" aria-label="Twitter"><FaTwitter /></button>
-                        <button className="social-btn" aria-label="Instagram"><FaInstagram /></button>
-                        <button className="social-btn" aria-label="LinkedIn"><FaLinkedin /></button>
-                    </div>
+                    <Link to="/" className="nav-logo" aria-label="DriveDeal home"><BrandWordmark size={26} /></Link>
+                    <p>Pakistan's new-car deal intelligence marketplace. Compare complete dealer offers for the exact car you want.</p>
                 </div>
 
                 <div className="footer-col">
                     <h4>Marketplace</h4>
                     <ul>
-                        <li><Link to="/cars">Browse Cars</Link></li>
-                        <li><Link to="/sell">Sell Your Car</Link></li>
-                        <li><Link to="/favorites">Saved Cars</Link></li>
-                        <li><Link to="/my-listings">My Listings</Link></li>
+                        <li><Link to="/cars">Browse cars</Link></li>
+                        <li><Link to="/#how-it-works">How it works</Link></li>
+                        <li><Link to="/#deal-score">Deal Score</Link></li>
                     </ul>
                 </div>
 
                 <div className="footer-col">
-                    <h4>Support</h4>
+                    <h4>For dealers</h4>
                     <ul>
-                        <li><a href="#help">Help Center</a></li>
-                        <li><a href="#contact">Contact Us</a></li>
-                        <li><a href="#faq">FAQ</a></li>
-                        <li><a href="#safety">Safety Tips</a></li>
+                        <li><Link to="/#dealers">Partner with us</Link></li>
+                        <li><Link to="/signup?role=dealer">Register a dealership</Link></li>
+                        <li><Link to="/login">Dealer sign in</Link></li>
                     </ul>
                 </div>
 
                 <div className="footer-col">
-                    <h4>Legal</h4>
+                    <h4>Account</h4>
                     <ul>
-                        <li><a href="#privacy">Privacy Policy</a></li>
-                        <li><a href="#terms">Terms of Service</a></li>
+                        <li><Link to="/login">Sign in</Link></li>
+                        <li><Link to="/signup">Create account</Link></li>
+                        <li><Link to="/profile">Your profile</Link></li>
                     </ul>
                 </div>
             </div>
             <div className="footer-bottom">
-                <p>© {new Date().getFullYear()} Auto Lens. All rights reserved.</p>
+                <span>© {new Date().getFullYear()} DriveDeal. All rights reserved.</span>
+                <span>Dealers, offers and prices marked DEMO are illustrative data for this MVP.</span>
             </div>
         </footer>
     );

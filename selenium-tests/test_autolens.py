@@ -10,7 +10,7 @@ Selectors are derived from the actual component source code:
   - Login.js       : input[name="email"], input[name="password"], .alert.alert-error
   - Signup.js      : input[name="name"], input[name="email"], input[name="password"], .alert.alert-error
   - CarsPage.js    : .search-box input[type="text"], .filter-select, .sort-select
-  - LandingPage.js : .hero-section, .hero-title, .hero-search, .feature-card, .footer
+  - LandingPage.js : .hero-section, .hero-title, .hero-search, .hero-search-box, .footer
   - Footer.js      : footer.footer, .footer-bottom
 """
 
@@ -82,14 +82,14 @@ def test_01_landing_page_loads(driver):
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# TC-02  Page title contains 'Auto Lens'
+# TC-02  Page title contains 'DriveDeal'
 # ═════════════════════════════════════════════════════════════════════════════
 def test_02_page_title(driver):
     """Browser tab title must identify the application."""
     driver.get(BASE_URL)
     # React sets document.title; wait up to WAIT seconds for it
     WebDriverWait(driver, WAIT).until(lambda d: len(d.title) > 0)
-    assert "auto" in driver.title.lower() or "lens" in driver.title.lower(), \
+    assert "drivedeal" in driver.title.lower(), \
         f"Unexpected title: '{driver.title}'"
 
 
@@ -104,13 +104,13 @@ def test_03_navbar_visible(driver):
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# TC-04  Navbar contains 'Auto Lens' brand text
+# TC-04  Navbar contains 'DriveDeal' brand text
 # ═════════════════════════════════════════════════════════════════════════════
 def test_04_navbar_brand(driver):
     """The .nav-logo element must contain the brand name."""
     driver.get(BASE_URL)
     logo = wait_visible(driver, ".nav-logo")
-    assert "auto lens" in logo.text.lower(), \
+    assert "drivedeal" in logo.text.lower(), \
         f"Brand text not found. Got: '{logo.text}'"
 
 
@@ -152,7 +152,7 @@ def test_07_footer_present(driver):
     driver.get(BASE_URL)
     footer = wait_visible(driver, "footer.footer")
     footer_text = footer.text.lower()
-    assert "auto lens" in footer_text or "©" in footer_text or "copyright" in footer_text, \
+    assert "drivedeal" in footer_text or "©" in footer_text or "copyright" in footer_text, \
         f"Footer does not contain expected text. Got: '{footer.text[:100]}'"
 
 

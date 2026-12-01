@@ -22,13 +22,14 @@ const USER_TYPES = [
 ];
 
 function Signup() {
-    const [formData, setFormData] = useState({ name:'', email:'', password:'', confirmPassword:'', phone:'', user_type:'buyer' });
+    const [searchParams] = useSearchParams();
+    const initialRole = USER_TYPES.some(t => t.value === searchParams.get('role')) ? searchParams.get('role') : 'buyer';
+    const [formData, setFormData] = useState({ name:'', email:'', password:'', confirmPassword:'', phone:'', user_type: initialRole });
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
     const [showPwd, setShowPwd] = useState(false);
     const { signup } = useAuth();
     const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
 
     const handleChange = e => {
         setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -57,7 +58,7 @@ function Signup() {
         const result = await signup(signupData);
         setLoading(false);
         if (result.success) {
-            const redirectTo = searchParams.get('redirect') || '/';
+            const redirectTo = searchParams.get('redirect') || '/dashboard';
             navigate(redirectTo, { replace: true });
         }
         else setErrors({ general: result.error });
@@ -69,7 +70,7 @@ function Signup() {
         <div className="auth-container">
             <div className="auth-card">
                 <h2>Create Account</h2>
-                <p className="auth-subtitle">Join Auto Lens — it's free</p>
+                <p className="auth-subtitle">Join DriveDeal — it's free</p>
 
                 {errors.general && <div className="alert alert-error">{errors.general}</div>}
 

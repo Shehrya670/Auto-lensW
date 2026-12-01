@@ -30,7 +30,7 @@ function Login() {
         setLoading(false);
         if (result.success) {
             // Redirect to intended page or home
-            const redirectTo = searchParams.get('redirect') || '/';
+            const redirectTo = searchParams.get('redirect') || '/dashboard';
             navigate(redirectTo, { replace: true });
         } else {
             setErrors({ general: result.error });
@@ -41,7 +41,7 @@ function Login() {
         <div className="auth-container">
             <div className="auth-card">
                 <h2>Welcome Back</h2>
-                <p className="auth-subtitle">Sign in to your Auto Lens account</p>
+                <p className="auth-subtitle">Sign in to your DriveDeal account</p>
 
                 {errors.general && <div className="alert alert-error">{errors.general}</div>}
 

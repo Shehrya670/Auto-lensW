@@ -100,7 +100,7 @@ function MyListings() {
                                 </span>
                             </div>
                             <div className="listing-actions">
-                                <button className="action-btn" onClick={() => navigate(`/cars/${car.id}`)}>View</button>
+                                <button className="action-btn" onClick={() => navigate(`/listings/${car.id}`)}>View</button>
                                 {car.status !== 'sold' && (
                                     <button className="action-btn success" onClick={() => handleMarkSold(car.id)}>
                                         <FaCheckCircle /> Mark Sold

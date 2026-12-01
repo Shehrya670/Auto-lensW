@@ -15,6 +15,10 @@ const getJwtConfig = () => {
     return { ok: true, secret: process.env.JWT_SECRET, expiresIn: process.env.JWT_EXPIRE || '7d' };
 };
 
+
+/** pg returns NUMERIC as a string; expose budget_max as a number. */
+const serializeUser = (u) => (u ? { ...u, budget_max: u.budget_max === null || u.budget_max === undefined ? u.budget_max : Number(u.budget_max) } : u);
+
 // @route   POST api/auth/signup
 // @desc    Register a user
 // @access  Public
@@ -222,7 +226,7 @@ router.post('/login', [
 router.get('/me', authMiddleware, async (req, res) => {
     try {
         const userResult = await pool.query(
-            'SELECT id, name, email, phone, user_type, avatar_url, location, bio, created_at FROM users WHERE id = $1',
+            'SELECT id, name, email, phone, user_type, avatar_url, location, bio, city, budget_max, preferred_brands, created_at FROM users WHERE id = $1',
             [req.user.id]
         );
 
@@ -235,7 +239,7 @@ router.get('/me', authMiddleware, async (req, res) => {
 
         res.json({
             success: true,
-            user: userResult.rows[0]
+            user: serializeUser(userResult.rows[0])
         });
     } catch (err) {
         console.error(err.message);
@@ -258,6 +262,11 @@ router.put(
         body('avatar_url').optional().trim(),
         body('location').optional().trim().isLength({ max: 100 }).withMessage('Location is too long'),
         body('bio').optional().trim().isLength({ max: 500 }).withMessage('Bio is too long'),
+        body('city').optional({ values: 'null' }).trim().isLength({ max: 60 }).withMessage('City is too long')
+            .matches(/^[\p{L} .'-]*$/u).withMessage('City contains invalid characters'),
+        body('budget_max').optional({ values: 'null' }).isInt({ min: 0, max: 1e11 }).withMessage('Budget must be a whole number of rupees').toInt(),
+        body('preferred_brands').optional().isArray({ max: 10 }).withMessage('Choose up to 10 brands'),
+        body('preferred_brands.*').isString().matches(/^[a-z0-9-]{1,80}$/).withMessage('Invalid brand'),
     ],
     async (req, res) => {
         const errors = validationResult(req);
@@ -268,7 +277,7 @@ router.put(
             });
         }
 
-        const { name, phone, avatar_url, location, bio } = req.body;
+        const { name, phone, avatar_url, location, bio, city, budget_max, preferred_brands } = req.body;
 
         try {
             const updateFields = [];
@@ -296,6 +305,26 @@ router.put(
                 values.push(bio || null);
             }
 
+            if (city !== undefined) {
+                updateFields.push(`city = $${i++}`);
+                values.push(city || null);
+            }
+            if (budget_max !== undefined) {
+                updateFields.push(`budget_max = $${i++}`);
+                values.push(budget_max === null || budget_max === '' ? null : budget_max);
+            }
+            if (preferred_brands !== undefined) {
+                const unique = [...new Set(preferred_brands)];
+                if (unique.length) {
+                    const known = await pool.query('SELECT slug FROM car_brands WHERE slug = ANY($1)', [unique]);
+                    if (known.rows.length !== unique.length) {
+                        return res.status(400).json({ success: false, message: 'One or more selected brands are not in the catalogue' });
+                    }
+                }
+                updateFields.push(`preferred_brands = $${i++}`);
+                values.push(unique);
+            }
+
             if (updateFields.length === 0) {
                 return res.status(400).json({
                     success: false,
@@ -304,12 +333,12 @@ router.put(
             }
 
             values.push(req.user.id);
-            const query = `UPDATE users SET ${updateFields.join(', ')} WHERE id = $${i} RETURNING id, name, email, phone, user_type, avatar_url, location, bio, created_at`;
+            const query = `UPDATE users SET ${updateFields.join(', ')} WHERE id = $${i} RETURNING id, name, email, phone, user_type, avatar_url, location, bio, city, budget_max, preferred_brands, created_at`;
             const result = await pool.query(query, values);
 
             res.json({
                 success: true,
-                user: result.rows[0],
+                user: serializeUser(result.rows[0]),
             });
         } catch (err) {
             console.error(err.message);
@@ -343,10 +372,10 @@ router.post('/avatar', authMiddleware, (req, res) => {
             }
 
             const result = await pool.query(
-                'UPDATE users SET avatar_url = $1 WHERE id = $2 RETURNING id, name, email, phone, user_type, avatar_url, location, bio, created_at',
+                'UPDATE users SET avatar_url = $1 WHERE id = $2 RETURNING id, name, email, phone, user_type, avatar_url, location, bio, city, budget_max, preferred_brands, created_at',
                 [avatarUrl, req.user.id]
             );
-            res.json({ success: true, user: result.rows[0] });
+            res.json({ success: true, user: serializeUser(result.rows[0]) });
         } catch (e) {
             console.error(e.message);
             res.status(500).json({ success: false, message: 'Server error' });

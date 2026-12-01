@@ -28,7 +28,7 @@ function Favorites() {
     if (!user) return (
         <div className="auth-container">
             <div className="auth-card" style={{ textAlign: 'center' }}>
-                <FaHeart style={{ fontSize: '3rem', color: '#ef4444', marginBottom: '1rem' }} />
+                <FaHeart style={{ fontSize: '3rem', color: 'var(--forest)', marginBottom: '1rem' }} />
                 <h2>Saved Cars</h2>
                 <p className="auth-subtitle">Log in to see your saved cars</p>
                 <Link to="/login" className="btn btn-primary btn-full" style={{ marginTop: '0.5rem' }}>Login</Link>
@@ -40,7 +40,7 @@ function Favorites() {
         <div className="mylistings-page">
             <div className="page-header">
                 <h1 className="page-title">
-                    <FaHeart style={{ color: '#ef4444', marginRight: '0.5rem' }} />
+                    <FaHeart style={{ color: 'var(--forest)', marginRight: '0.5rem' }} />
                     Saved Cars
                 </h1>
                 <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>

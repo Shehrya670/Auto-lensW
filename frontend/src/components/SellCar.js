@@ -98,7 +98,7 @@ function SellCar() {
             }
 
             toast.success('Listing created successfully!');
-            navigate(`/cars/${carId}`);
+            navigate(`/listings/${carId}`);
         } catch (err) {
             toast.error(err.response?.data?.error || 'Failed to create listing');
         } finally {

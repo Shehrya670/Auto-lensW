@@ -1,58 +1,42 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import Navbar from '../Navbar';
 import { MemoryRouter } from 'react-router-dom';
 
+let mockUser = null;
 jest.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ user: null, loading: false, logout: jest.fn() }),
+  useAuth: () => ({ user: mockUser, loading: false, logout: () => {} }),
 }));
 
-test('renders nav links and auth buttons when not logged in', () => {
-  render(
-    <MemoryRouter>
-      <Navbar />
-    </MemoryRouter>
-  );
+afterEach(() => { mockUser = null; });
 
-  expect(screen.getByText(/Browse Cars/i)).toBeInTheDocument();
-  expect(screen.getByText(/Sell Your Car/i)).toBeInTheDocument();
-  expect(screen.getByText(/Login/i)).toBeInTheDocument();
-  expect(screen.getByText(/Sign Up/i)).toBeInTheDocument();
+test('shows the DriveDeal brand, main links and auth buttons when logged out', () => {
+  render(<MemoryRouter><Navbar /></MemoryRouter>);
+
+  const nav = screen.getByRole('navigation', { name: 'Main' });
+  expect(within(nav).getByLabelText('DriveDeal home')).toHaveTextContent('DriveDeal');
+  const browse = nav.querySelector(".nav-menu a.nav-link[href='/cars']");
+  expect(browse).toHaveTextContent('Browse Cars');
+  expect(nav.querySelector(".nav-menu a[href='/#deal-score']")).toBeInTheDocument();
+  expect(nav.querySelector('.nav-auth')).toHaveTextContent(/Login/);
+  expect(nav.querySelector('.nav-auth')).toHaveTextContent(/Sign Up/);
 });
 
-test('shows user initial and dropdown when user present', () => {
-  const mockLogout = jest.fn();
-  jest.resetModules();
-  jest.doMock('../../context/AuthContext', () => ({
-    useAuth: () => ({ user: { name: 'Alice' }, loading: false, logout: mockLogout }),
-  }));
-  const NavbarWithUser = require('../Navbar').default;
+test('shows the user menu with logout when a user is present', () => {
+  mockUser = { name: 'Alice Khan' };
+  const { container } = render(<MemoryRouter><Navbar /></MemoryRouter>);
 
-  render(
-    <MemoryRouter>
-      <NavbarWithUser />
-    </MemoryRouter>
-  );
-
-  expect(screen.getByText('Alice'.split(' ')[0])).toBeInTheDocument();
-
-  // open dropdown
-  fireEvent.click(screen.getByText('Alice'.split(' ')[0]));
-  expect(screen.getByText(/Logout/i)).toBeInTheDocument();
+  const dropdown = container.querySelector('.user-dropdown');
+  expect(dropdown.className).not.toContain('show');
+  fireEvent.click(within(container.querySelector('.nav-auth')).getByText('Alice'));
+  expect(dropdown.className).toContain('show');
+  expect(within(dropdown).getByText(/Logout/)).toBeInTheDocument();
 });
 
-test('mobile menu toggles when hamburger clicked', () => {
-  render(
-    <MemoryRouter>
-      <Navbar />
-    </MemoryRouter>
-  );
-
-  const button = document.querySelector('.hamburger');
-  const mobileMenu = document.querySelector('.mobile-menu');
-  expect(mobileMenu).toBeInTheDocument();
-  // initial should not have open
+test('mobile menu toggles when the hamburger is clicked', () => {
+  const { container } = render(<MemoryRouter><Navbar /></MemoryRouter>);
+  const mobileMenu = container.querySelector('.mobile-menu');
   expect(mobileMenu.className).not.toContain('open');
-  fireEvent.click(button);
+  fireEvent.click(screen.getByLabelText('Toggle menu'));
   expect(mobileMenu.className).toContain('open');
 });

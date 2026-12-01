@@ -2,9 +2,11 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import CarCard from '../CarCard';
 import { MemoryRouter } from 'react-router-dom';
+import { ToastProvider } from '../Toast';
 
+let mockUser = null;
 jest.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ user: null }),
+  useAuth: () => ({ user: mockUser }),
 }));
 
 jest.mock('../../api', () => ({
@@ -16,13 +18,13 @@ jest.mock('../../api', () => ({
 describe('CarCard component', () => {
   const car = { id: 42, title: 'Nice Car', price: 1000000, primary_image: '/img/1.jpg', year: 2010 };
 
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => { localStorage.clear(); mockUser = null; });
 
   test('renders image when primary_image present', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter><ToastProvider>
         <CarCard car={car} />
-      </MemoryRouter>
+      </ToastProvider></MemoryRouter>
     );
 
     const img = screen.getByAltText(/Nice Car/i);
@@ -38,9 +40,9 @@ describe('CarCard component', () => {
     }));
 
     const { container } = render(
-      <MemoryRouter>
+      <MemoryRouter><ToastProvider>
         <CarCard car={car} />
-      </MemoryRouter>
+      </ToastProvider></MemoryRouter>
     );
 
     fireEvent.click(container.firstChild);
@@ -50,9 +52,9 @@ describe('CarCard component', () => {
 
   test('favorite button redirects to login when no user', () => {
     const { getByTitle } = render(
-      <MemoryRouter>
+      <MemoryRouter><ToastProvider>
         <CarCard car={car} />
-      </MemoryRouter>
+      </ToastProvider></MemoryRouter>
     );
 
     const favBtn = getByTitle(/Save car|Remove from saved/i);
@@ -65,17 +67,14 @@ describe('CarCard component', () => {
     const mockPost = require('../../api').default.post;
     mockPost.mockResolvedValueOnce({ data: { success: true } });
 
-    jest.resetModules();
-    jest.doMock('../../context/AuthContext', () => ({
-      useAuth: () => ({ user: { id: 1, name: 'Bob' } }),
-    }));
-    const CarCardWithAuth = require('../CarCard').default;
+    mockUser = { id: 1, name: 'Bob' };
+    const CarCardWithAuth = CarCard;
 
     const onFav = jest.fn();
     const { getByTitle } = render(
-      <MemoryRouter>
+      <MemoryRouter><ToastProvider>
         <CarCardWithAuth car={car} isFavorited={false} onFavoriteChange={onFav} />
-      </MemoryRouter>
+      </ToastProvider></MemoryRouter>
     );
 
     const favBtn = getByTitle(/Save car|Remove from saved/i);
@@ -90,9 +89,9 @@ describe('CarCard component', () => {
   test('shows placeholder when no image provided', () => {
     const noImageCar = { ...car, primary_image: null };
     render(
-      <MemoryRouter>
+      <MemoryRouter><ToastProvider>
         <CarCard car={noImageCar} />
-      </MemoryRouter>
+      </ToastProvider></MemoryRouter>
     );
 
     expect(screen.getByText(/No photo/i)).toBeInTheDocument();

@@ -33,7 +33,7 @@ function CarCard({ car, isFavorited = false, onFavoriteChange }) {
         const existing = JSON.parse(localStorage.getItem(key) || '[]');
         const updated = [car.id, ...existing.filter(id => id !== car.id)].slice(0, 10);
         localStorage.setItem(key, JSON.stringify(updated));
-        navigate(`/cars/${car.id}`);
+        navigate(`/listings/${car.id}`);
     };
 
     const imageUrl = car.primary_image

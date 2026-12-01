@@ -34,6 +34,11 @@ services:
       DB_USER: postgres
       DB_PASSWORD: postgres
       CLIENT_URLS: http://localhost:3000,http://frontend:3000
+      # Migrations run automatically on start (npm run start:prod).
+      # Demo data is loaded when SEED_DEMO_DATA=true; demo accounts get
+      # SEED_DEMO_PASSWORD, or a random password printed in the backend log.
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
     ports:
       - "5000:5000"
     depends_on:

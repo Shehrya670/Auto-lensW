@@ -60,6 +60,14 @@ const { authMiddleware } = require('./middleware/auth');
 app.use('/api/cars', require('./routes/cars'));
 app.use('/api/favorites', require('./routes/favorites'));
 
+// DriveDeal new-car marketplace
+app.use('/api/catalog', require('./routes/catalog'));
+app.use('/api/enquiries', require('./routes/enquiries'));
+app.use('/api/saved-cars', require('./routes/savedCars'));
+app.use('/api/dealer', require('./routes/dealer'));
+app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/v1', require('./routes/dealScore'));
+
 // Keep legacy aliases for backwards compatibility
 app.get('/api/user/cars', authMiddleware, async (req, res, next) => {
     try {
@@ -150,6 +158,9 @@ app.get('/', (_req, res) => {
             cars: '/api/cars',
             favorites: '/api/favorites',
             search: '/api/search',
+            catalog: '/api/catalog',
+            enquiries: '/api/enquiries',
+            dealScore: '/api/v1/deal-score',
             health: '/healthz',
             ready: '/readyz',
         },
