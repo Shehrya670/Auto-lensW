@@ -4,7 +4,7 @@ import { useDealer } from '../../context/DealerContext';
 import { useToast } from '../Toast';
 import DealerLayout from './DealerLayout';
 import DealerProfileForm from './DealerProfileForm';
-import { formatDate } from '../buyer/enquiryStatus';
+const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 const STATUS_TEXT = { verified: 'Verified', pending: 'Awaiting verification', rejected: 'Not approved', suspended: 'Suspended' };
 

@@ -11,24 +11,17 @@ import Signup from './components/Signup';
 import Login from './components/Login';
 import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
-import CarsPage from './components/CarsPage';
-import CarDetail from './components/CarDetail';
-import VariantDetail from './components/VariantDetail';
-import SellCar from './components/SellCar';
 import MyListings from './components/MyListings';
 import Profile from './components/Profile';
-import Favorites from './components/Favorites';
 import ProtectedRoute from './components/ProtectedRoute';
 import NotFound from './components/NotFound';
-import SavedCars from './components/buyer/SavedCars';
+import SavedVehiclesPage from './components/buyer/SavedVehiclesPage';
 import BuyerAlerts from './components/buyer/BuyerAlerts';
-import Enquiries from './components/buyer/Enquiries';
+import BuyerDealsAndChat from './components/buyer/BuyerDealsAndChat';
 import BuyerProfile from './components/buyer/BuyerProfile';
+import ValuationPage from './components/valuation/ValuationPage';
 import { DealerGate } from './context/DealerContext';
 import DealerDashboard from './components/dealer/DealerDashboard';
-import DealerInventory from './components/dealer/DealerInventory';
-import DealerOffers from './components/dealer/DealerOffers';
-import DealerLeads from './components/dealer/DealerLeads';
 import DealerAnalytics from './components/dealer/DealerAnalytics';
 import DealerTeamAndBranding from './components/dealer/DealerTeamAndBranding';
 import DealerProfile from './components/dealer/DealerProfile';
@@ -41,7 +34,7 @@ import CaptureWizard from './components/capture/CaptureWizard';
 import ChassisLookupPage from './components/verify/ChassisLookupPage';
 import './App.css';
 
-/** /dashboard sends dealers and admins to their portals; normal users go straight to the Marketplace (/cars). */
+/** /dashboard sends dealers and admins to their portals; normal users go straight to /cars. */
 function DashboardRedirect() {
   const { user } = useAuth();
   const home = user?.user_type === 'dealer' ? '/dealer/dashboard'
@@ -52,7 +45,7 @@ function DashboardRedirect() {
 const buyerOnly = (page) => <ProtectedRoute roles={BUYER_ROLES}>{page}</ProtectedRoute>;
 const dealerOnly = (page) => <ProtectedRoute roles={['dealer']}><DealerGate>{page}</DealerGate></ProtectedRoute>;
 const adminOnly = (page) => <ProtectedRoute roles={['admin']} loginPath="/admin/login">{page}</ProtectedRoute>;
-const marketOnly = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
+const authOnly = (page) => <ProtectedRoute>{page}</ProtectedRoute>;
 const consumerOrDealerOnly = (page) => <ProtectedRoute roles={['buyer', 'seller', 'dealer']}>{page}</ProtectedRoute>;
 
 function AppShell() {
@@ -71,30 +64,33 @@ function AppShell() {
           <Route path="/admin/login"       element={<AdminLogin />} />
           <Route path="/forgot-password"   element={<ForgotPassword />} />
           <Route path="/reset-password"    element={<ResetPassword />} />
-          <Route path="/car/:slug"         element={<ShowroomPlayer />} />
-          <Route path="/embed/car/:slug"   element={<ShowroomPlayer embedMode />} />
-          <Route path="/3d-marketplace"    element={marketOnly(<ShowroomMarketplacePage />)} />
           <Route path="/verify-chassis"    element={<ChassisLookupPage />} />
-          <Route path="/cars"              element={marketOnly(<CarsPage />)} />
-          <Route path="/cars/:slug"        element={marketOnly(<VariantDetail />)} />
-          <Route path="/listings/:id"      element={marketOnly(<CarDetail />)} />
+
+          {/* Authenticated 3D Marketplace, Showrooms & Utilities */}
+          <Route path="/cars"              element={authOnly(<ShowroomMarketplacePage />)} />
+          <Route path="/3d-marketplace"    element={<Navigate to="/cars" replace />} />
+          <Route path="/car/:slug"         element={authOnly(<ShowroomPlayer />)} />
+          <Route path="/embed/car/:slug"   element={authOnly(<ShowroomPlayer embedMode />)} />
+          <Route path="/valuation"         element={authOnly(<ValuationPage />)} />
+          <Route path="/dealer/:slug"      element={authOnly(<PublicDealerStorefront />)} />
+
           <Route path="/dashboard"         element={<ProtectedRoute><DashboardRedirect /></ProtectedRoute>} />
           <Route path="/buyer"             element={<Navigate to="/cars" replace />} />
           <Route path="/buyer/dashboard"   element={<Navigate to="/cars" replace />} />
-          <Route path="/buyer/saved-cars"  element={buyerOnly(<SavedCars />)} />
+          <Route path="/buyer/saved-cars"  element={buyerOnly(<SavedVehiclesPage />)} />
           <Route path="/buyer/alerts"      element={buyerOnly(<BuyerAlerts />)} />
-          <Route path="/buyer/enquiries"   element={buyerOnly(<Enquiries />)} />
+          <Route path="/buyer/messages"    element={buyerOnly(<BuyerDealsAndChat initialTab="messages" />)} />
+          <Route path="/buyer/deals"       element={buyerOnly(<BuyerDealsAndChat initialTab="offers" />)} />
           <Route path="/buyer/profile"     element={buyerOnly(<BuyerProfile />)} />
+
           <Route path="/dealer"            element={<Navigate to="/dealer/dashboard" replace />} />
           <Route path="/dealer/onboarding" element={<Navigate to="/dealer/dashboard" replace />} />
           <Route path="/dealer/dashboard"  element={dealerOnly(<DealerDashboard />)} />
-          <Route path="/dealer/inventory"  element={dealerOnly(<DealerInventory />)} />
-          <Route path="/dealer/offers"     element={dealerOnly(<DealerOffers />)} />
-          <Route path="/dealer/leads"      element={dealerOnly(<DealerLeads />)} />
+          <Route path="/dealer/messages"   element={dealerOnly(<BuyerDealsAndChat initialTab="messages" />)} />
           <Route path="/dealer/analytics"  element={dealerOnly(<DealerAnalytics />)} />
           <Route path="/dealer/team"       element={dealerOnly(<DealerTeamAndBranding />)} />
           <Route path="/dealer/profile"    element={dealerOnly(<DealerProfile />)} />
-          <Route path="/dealer/:slug"      element={<PublicDealerStorefront />} />
+
           <Route path="/admin"             element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/dashboard"   element={adminOnly(<AdminConsole section="dashboard" />)} />
           <Route path="/admin/dealers"     element={adminOnly(<AdminConsole section="dealers" />)} />
@@ -102,11 +98,10 @@ function AppShell() {
           <Route path="/admin/taxonomy"    element={adminOnly(<AdminConsole section="taxonomy" />)} />
           <Route path="/admin/users"       element={adminOnly(<AdminConsole section="users" />)} />
           <Route path="/admin/audit"       element={adminOnly(<AdminConsole section="audit" />)} />
-          <Route path="/sell"              element={consumerOrDealerOnly(<SellCar />)} />
+
           <Route path="/capture"           element={consumerOrDealerOnly(<CaptureWizard />)} />
           <Route path="/my-listings"       element={consumerOrDealerOnly(<MyListings />)} />
           <Route path="/profile"           element={consumerOrDealerOnly(<Profile />)} />
-          <Route path="/favorites"         element={consumerOrDealerOnly(<Favorites />)} />
           <Route path="*"                  element={<NotFound />} />
         </Routes>
       </main>

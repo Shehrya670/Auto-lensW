@@ -58,6 +58,13 @@ const INITIAL_META = {
     scan_mode: 'verified_live',
     studio_mode: 'none',
     plate_mode: 'blur',
+    phone_privacy: false,
+    open_to_exchange: false,
+    is_fixed_price: false,
+    warranty_badge: '',
+    return_window_days: '',
+    usage_declaration: 'personal_family',
+    owner_count: '1',
 };
 
 function CaptureWizard() {
@@ -107,7 +114,7 @@ function CaptureWizard() {
     // Load catalog brands + restore offline draft
     useEffect(() => {
         let mounted = true;
-        api.get('/catalog/brands')
+        api.get('/taxonomy/brands')
             .then((res) => { if (mounted && Array.isArray(res.data?.brands)) setBrands(res.data.brands); })
             .catch(() => {});
 
@@ -403,6 +410,13 @@ function CaptureWizard() {
                     engine_cc: meta.engine_cc ? Number(meta.engine_cc) : undefined,
                     description: meta.description || undefined,
                     whatsapp_number: meta.whatsapp_number || undefined,
+                    phone_privacy: Boolean(meta.phone_privacy),
+                    open_to_exchange: Boolean(meta.open_to_exchange),
+                    is_fixed_price: Boolean(meta.is_fixed_price),
+                    warranty_badge: meta.warranty_badge.trim() || undefined,
+                    return_window_days: meta.return_window_days ? Number(meta.return_window_days) : undefined,
+                    usage_declaration: meta.usage_declaration || 'personal_family',
+                    owner_count: meta.owner_count ? Number(meta.owner_count) : 1,
                 });
                 vehicleId = created.data.vehicle.id;
                 vehicleSlug = created.data.vehicle.slug;
@@ -646,6 +660,65 @@ function CaptureWizard() {
                                     <option value="studio_clean">Clean White/Forest AI Studio</option>
                                     <option value="dealer_branded">Branded Showroom Backdrop (B2B)</option>
                                 </select>
+                            </label>
+                            <label className="field">
+                                <span>Prior Usage Declaration</span>
+                                <select
+                                    name="usage_declaration"
+                                    value={meta.usage_declaration}
+                                    onChange={(e) => setMeta({ ...meta, usage_declaration: e.target.value })}
+                                >
+                                    <option value="personal_family">Personal / Family Driven</option>
+                                    <option value="showroom_import">Fresh Showroom Import</option>
+                                    <option value="corporate_leased">Corporate / Company Maintained</option>
+                                    <option value="ride_hailing">Ride-Hailing / Commercial</option>
+                                </select>
+                            </label>
+                            <label className="field">
+                                <span>Owner Count</span>
+                                <input
+                                    name="owner_count"
+                                    type="number"
+                                    min="1"
+                                    max="10"
+                                    value={meta.owner_count}
+                                    onChange={(e) => setMeta({ ...meta, owner_count: e.target.value })}
+                                />
+                            </label>
+                            <label className="field">
+                                <span>Warranty Badge (Optional)</span>
+                                <input
+                                    name="warranty_badge"
+                                    placeholder="e.g., 30-Day Engine Warranty"
+                                    value={meta.warranty_badge}
+                                    onChange={(e) => setMeta({ ...meta, warranty_badge: e.target.value })}
+                                />
+                            </label>
+                            <label className="field">
+                                <span>Return Window (Days, optional)</span>
+                                <input
+                                    name="return_window_days"
+                                    type="number"
+                                    min="0"
+                                    max="30"
+                                    placeholder="e.g., 7"
+                                    value={meta.return_window_days}
+                                    onChange={(e) => setMeta({ ...meta, return_window_days: e.target.value })}
+                                />
+                            </label>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginTop: '0.85rem' }}>
+                            <label className="capture-checkbox" style={{ marginBottom: 0 }}>
+                                <input type="checkbox" checked={meta.phone_privacy} onChange={(e) => setMeta({ ...meta, phone_privacy: e.target.checked })} />
+                                <span>Hide my phone number until I approve in chat (Privacy Mode)</span>
+                            </label>
+                            <label className="capture-checkbox" style={{ marginBottom: 0 }}>
+                                <input type="checkbox" checked={meta.open_to_exchange} onChange={(e) => setMeta({ ...meta, open_to_exchange: e.target.checked })} />
+                                <span>Open to Exchange / Trade-In</span>
+                            </label>
+                            <label className="capture-checkbox" style={{ marginBottom: 0 }}>
+                                <input type="checkbox" checked={meta.is_fixed_price} onChange={(e) => setMeta({ ...meta, is_fixed_price: e.target.checked })} />
+                                <span>No-Haggle Fixed Price (disables offers)</span>
                             </label>
                         </div>
                     </div>

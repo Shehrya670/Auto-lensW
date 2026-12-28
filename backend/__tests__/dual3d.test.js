@@ -7,7 +7,9 @@ process.env.AI_WORKER_WEBHOOK_SECRET = 'test-webhook-hmac-secret';
 process.env.NODE_ENV = 'test';
 
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const request = require('supertest');
+const viewerToken = jwt.sign({ user: { id: 7, user_type: 'buyer' } }, process.env.JWT_SECRET);
 
 jest.mock('../db', () => ({ query: jest.fn() }));
 const pool = require('../db');
@@ -172,7 +174,7 @@ describe('Phase 10B — Showroom API returns model_3d & world_pos pins', () => {
             return { rows: [] };
         });
 
-        const res = await request(app).get('/api/showroom/civic-rs-2024');
+        const res = await request(app).get('/api/showroom/civic-rs-2024').set('x-auth-token', viewerToken);
         expect(res.status).toBe(200);
         expect(res.body.model_3d.available).toBe(true);
         expect(res.body.model_3d.splat_url).toBe('https://cdn.autolens.pk/42/model.spz');
@@ -181,6 +183,7 @@ describe('Phase 10B — Showroom API returns model_3d & world_pos pins', () => {
 
         const tel = await request(app)
             .post('/api/showroom/civic-rs-2024/telemetry')
+            .set('x-auth-token', viewerToken)
             .send({ event_type: 'mode_3d_loaded', source: 'whatsapp' });
         expect(tel.status).toBe(202);
     });

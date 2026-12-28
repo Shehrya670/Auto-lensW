@@ -78,6 +78,14 @@ const vehicleRules = (optional) => {
         body('whatsapp_number').optional({ values: 'falsy' }).isString().trim().isLength({ max: 20 }),
         body('contact_phone').optional({ values: 'falsy' }).isString().trim().isLength({ max: 20 }),
         body('is_public_marketplace').optional().isBoolean().toBoolean(),
+        body('phone_privacy').optional().isBoolean().toBoolean(),
+        body('open_to_exchange').optional().isBoolean().toBoolean(),
+        body('is_fixed_price').optional().isBoolean().toBoolean(),
+        body('warranty_badge').optional({ values: 'falsy' }).isString().trim().isLength({ max: 60 }),
+        body('return_window_days').optional({ values: 'null' }).isInt({ min: 0, max: 90 }).toInt(),
+        body('usage_declaration').optional({ values: 'falsy' }).isIn(['personal_family', 'corporate_leased', 'ride_hailing', 'showroom_import']),
+        body('owner_count').optional({ values: 'null' }).isInt({ min: 1, max: 20 }).toInt(),
+        body('engine_audio_url').optional({ values: 'falsy' }).isString().trim().isLength({ max: 1000 }),
     ];
 };
 
@@ -128,8 +136,9 @@ router.post('/', vehicleRules(false), validate, async (req, res) => {
             (slug, owner_user_id, dealer_id, title, make, model, variant_name, model_year,
              body_type, city, registration_city, registration_status, asking_price, mileage_km,
              transmission, fuel_type, exterior_color, engine_cc, description, whatsapp_number,
-             contact_phone, is_public_marketplace, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,'draft')
+             contact_phone, is_public_marketplace, phone_privacy, open_to_exchange, is_fixed_price,
+             warranty_badge, return_window_days, usage_declaration, owner_count, engine_audio_url, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,'draft')
          RETURNING *`,
         [
             slug,
@@ -154,6 +163,14 @@ router.post('/', vehicleRules(false), validate, async (req, res) => {
             v.whatsapp_number || null,
             v.contact_phone || null,
             v.is_public_marketplace !== undefined ? v.is_public_marketplace : true,
+            Boolean(v.phone_privacy),
+            Boolean(v.open_to_exchange),
+            Boolean(v.is_fixed_price),
+            v.warranty_badge || null,
+            v.return_window_days ?? null,
+            v.usage_declaration || 'personal_family',
+            v.owner_count ?? 1,
+            v.engine_audio_url || null,
         ]
     );
 
@@ -177,6 +194,8 @@ router.put(
             'registration_city', 'registration_status', 'asking_price', 'mileage_km',
             'transmission', 'fuel_type', 'exterior_color', 'engine_cc', 'description',
             'whatsapp_number', 'contact_phone', 'is_public_marketplace',
+            'phone_privacy', 'open_to_exchange', 'is_fixed_price', 'warranty_badge',
+            'return_window_days', 'usage_declaration', 'owner_count', 'engine_audio_url',
         ];
         const sets = [];
         const values = [];
@@ -194,6 +213,32 @@ router.put(
             `UPDATE vehicles_3d SET ${sets.join(', ')} WHERE id = $${values.length} RETURNING *`,
             values
         );
+
+        // Immutable post-publish edit audit trail (FR-TRUST-04) + price history tracking
+        if (['published', 'reserved'].includes(vehicle.status)) {
+            const watched = ['asking_price', 'mileage_km', 'auction_grade'];
+            for (const f of watched) {
+                if (req.body[f] === undefined) continue;
+                const oldVal = vehicle[f] !== null && vehicle[f] !== undefined ? String(vehicle[f]) : null;
+                const newVal = updated[f] !== null && updated[f] !== undefined ? String(updated[f]) : null;
+                if (oldVal !== newVal) {
+                    const mileageDrop = f === 'mileage_km' && Number(newVal) < Number(oldVal);
+                    await pool.query(
+                        `INSERT INTO listing_audit_events (vehicle_id, actor_user_id, field_name, old_value, new_value, flagged)
+                         VALUES ($1, $2, $3, $4, $5, $6)`,
+                        [vehicle.id, req.user.id, f, oldVal, newVal, mileageDrop]
+                    ).catch(() => {});
+                    if (f === 'asking_price' && Number(oldVal) > 0) {
+                        const dropPct = Number((((Number(oldVal) - Number(newVal)) / Number(oldVal)) * 100).toFixed(2));
+                        await pool.query(
+                            `INSERT INTO vehicle_price_history (vehicle_id, old_price, new_price, drop_pct)
+                             VALUES ($1, $2, $3, $4)`,
+                            [vehicle.id, Number(oldVal), Number(newVal), dropPct]
+                        ).catch(() => {});
+                    }
+                }
+            }
+        }
         await audit(req.user.id, 'vehicle3d.updated', 'vehicle_3d', vehicle.id);
         return res.json({
             success: true,
@@ -234,7 +279,11 @@ router.post(
         }
 
         const { rows: [updated] } = await pool.query(
-            'UPDATE vehicles_3d SET status = $1 WHERE id = $2 RETURNING id, slug, status, updated_at',
+            `UPDATE vehicles_3d
+             SET status = $1,
+                 published_at = CASE WHEN $1 = 'published' THEN COALESCE(published_at, now()) ELSE published_at END
+             WHERE id = $2
+             RETURNING id, slug, status, published_at, updated_at`,
             [nextStatus, vehicle.id]
         );
         await audit(req.user.id, `vehicle3d.status_${nextStatus}`, 'vehicle_3d', vehicle.id, {

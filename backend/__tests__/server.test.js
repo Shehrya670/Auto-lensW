@@ -4,18 +4,18 @@ const app = require('../server');
 jest.mock('../db', () => ({ query: jest.fn() }));
 const pool = require('../db');
 
-describe('Backend server endpoints', () => {
+describe('Backend server endpoints (AutoLens v2.0)', () => {
   test('GET / returns welcome payload', async () => {
     const res = await request(app).get('/');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('message');
-    expect(res.body).toHaveProperty('version');
+    expect(res.body).toHaveProperty('version', '2.0.0');
   });
 
   test('GET /healthz returns ok', async () => {
     const res = await request(app).get('/healthz');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', service: 'auto-lens-backend' });
+    expect(res.body).toEqual({ status: 'ok', service: 'auto-lens-backend', version: '2.0.0' });
   });
 
   test('GET /readyz returns ready when DB responds', async () => {
@@ -29,24 +29,22 @@ describe('Backend server endpoints', () => {
     pool.query.mockRejectedValueOnce(new Error('DB down'));
     const res = await request(app).get('/readyz');
     expect(res.status).toBe(503);
-    expect(res.body).toHaveProperty('status');
-    expect(res.body.status).toBe('not_ready');
+    expect(res.body).toHaveProperty('status', 'not_ready');
   });
 
-  test('GET /api/search returns results based on query', async () => {
-    pool.query.mockResolvedValueOnce({ rows: [{ id: 1, title: 'Car A' }] });
-    const res = await request(app).get('/api/search').query({ q: 'Car' });
+  test('GET /api/taxonomy/brands returns active shared taxonomy brands', async () => {
+    pool.query.mockResolvedValueOnce({ rows: [{ id: 1, name: 'Toyota', slug: 'toyota' }] });
+    const res = await request(app).get('/api/taxonomy/brands');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('success', true);
-    expect(Array.isArray(res.body.results)).toBe(true);
+    expect(res.body.brands).toHaveLength(1);
   });
 
-  test('GET /api/recommendations returns recommendations', async () => {
-    pool.query.mockResolvedValueOnce({ rows: [{ id: 5, title: 'Recommended Car' }] });
-    const res = await request(app).get('/api/recommendations');
+  test('GET /api/finance/presets returns seeded financing rate presets', async () => {
+    pool.query.mockResolvedValueOnce({ rows: [{ id: 1, bank_label: 'Islamic Ijarah', annual_rate_pct: '17.75' }] });
+    const res = await request(app).get('/api/finance/presets');
     expect(res.status).toBe(200);
-    expect(res.body).toHaveProperty('recommendations');
-    expect(Array.isArray(res.body.recommendations)).toBe(true);
+    expect(res.body.presets[0].annual_rate_pct).toBe(17.75);
   });
 
   test('Unknown route returns 404 JSON', async () => {

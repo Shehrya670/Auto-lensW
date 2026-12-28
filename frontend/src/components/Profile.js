@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './Toast';
 import api, { BASE_URL } from '../api';
+import AccountSecurityPanel from './buyer/AccountSecurityPanel';
 import { FaCamera } from 'react-icons/fa';
 
 function Profile() {
@@ -27,7 +28,7 @@ function Profile() {
 
     useEffect(() => {
         if (!loading) refreshMe();
-        api.get('/user/cars').then(r => setListingCount(r.data.count ?? 0)).catch(() => {});
+        api.get('/vehicles/mine').then(r => setListingCount((r.data.vehicles || []).length)).catch(() => {});
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loading]);
 
@@ -38,6 +39,7 @@ function Profile() {
                 <h2>Profile</h2>
                 <p className="auth-subtitle">Log in to view your profile.</p>
             </div>
+            <AccountSecurityPanel />
         </div>
     );
 
@@ -167,6 +169,7 @@ function Profile() {
                     </button>
                 </form>
             </div>
+            <AccountSecurityPanel />
         </div>
     );
 }

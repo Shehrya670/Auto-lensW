@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { FaClock, FaMapMarkerAlt, FaPhoneAlt, FaShieldAlt, FaStore, FaWhatsapp } from 'react-icons/fa';
+import { FaClock, FaMapMarkerAlt, FaPhoneAlt, FaShieldAlt, FaStar, FaStore, FaWhatsapp } from 'react-icons/fa';
 import api from '../../api';
 import { formatPKR } from '../../lib/format';
 
@@ -16,6 +16,30 @@ function PublicDealerStorefront() {
     const [status, setStatus] = useState('loading');
     const [makeFilter, setMakeFilter] = useState('');
     const [bodyFilter, setBodyFilter] = useState('');
+    const [reviewsData, setReviewsData] = useState({ avg_rating: null, count: 0, reviews: [] });
+    const [reviewRating, setReviewRating] = useState(5);
+    const [reviewText, setReviewText] = useState('');
+    const [reviewMsg, setReviewMsg] = useState('');
+
+    useEffect(() => {
+        api.get(`/dealers/${slug}/reviews`)
+            .then((res) => setReviewsData({ avg_rating: res.data?.avg_rating ?? null, count: res.data?.count || 0, reviews: res.data?.reviews || [] }))
+            .catch(() => {});
+    }, [slug]);
+
+    const submitReview = async (e) => {
+        e.preventDefault();
+        setReviewMsg('');
+        try {
+            await api.post(`/dealers/${slug}/reviews`, { rating: Number(reviewRating), review: reviewText.trim() || undefined });
+            const res = await api.get(`/dealers/${slug}/reviews`);
+            setReviewsData({ avg_rating: res.data?.avg_rating ?? null, count: res.data?.count || 0, reviews: res.data?.reviews || [] });
+            setReviewText('');
+            setReviewMsg('Review saved. Thank you!');
+        } catch (err) {
+            setReviewMsg(err.response?.data?.error || 'Could not submit review.');
+        }
+    };
 
     useEffect(() => {
         let alive = true;
@@ -155,6 +179,43 @@ function PublicDealerStorefront() {
                                         </div>
                                     </div>
                                 </Link>
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                <section className="capture-card" style={{ marginTop: '1.5rem' }} aria-label="Verified Dealership Reviews">
+                    <div className="capture-step-head">
+                        <h2><FaStar aria-hidden="true" /> Buyer Reviews {reviewsData.avg_rating ? `(${reviewsData.avg_rating}/5 · ${reviewsData.count})` : ''}</h2>
+                    </div>
+                    {reviewMsg && <div className="alert alert-info" role="status" style={{ marginBottom: '0.75rem' }}>{reviewMsg}</div>}
+                    <form onSubmit={submitReview} className="capture-form-grid" style={{ marginBottom: '1rem' }}>
+                        <label className="field">
+                            <span>Rating</span>
+                            <select value={reviewRating} onChange={(e) => setReviewRating(Number(e.target.value))}>
+                                {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} Star{n === 1 ? '' : 's'}</option>)}
+                            </select>
+                        </label>
+                        <label className="field" style={{ gridColumn: 'span 2' }}>
+                            <span>Your Review</span>
+                            <input placeholder="Share your experience visiting or transacting with this showroom…" value={reviewText} onChange={(e) => setReviewText(e.target.value)} />
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                            <button type="submit" className="btn btn-primary btn-full">Post Review</button>
+                        </div>
+                    </form>
+                    {reviewsData.reviews.length === 0 ? (
+                        <p className="capture-hint">No buyer reviews yet.</p>
+                    ) : (
+                        <div style={{ display: 'grid', gap: '0.6rem' }}>
+                            {reviewsData.reviews.map((r) => (
+                                <div key={r.id} className="cert-section-box">
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <strong>{r.buyer_name} · {'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</strong>
+                                        {r.purchase_verified && <span className="badge badge-pistachio">Verified Interaction</span>}
+                                    </div>
+                                    {r.review && <p style={{ margin: '0.3rem 0 0' }}>{r.review}</p>}
+                                </div>
                             ))}
                         </div>
                     )}

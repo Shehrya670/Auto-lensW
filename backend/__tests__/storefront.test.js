@@ -134,11 +134,13 @@ describe('Phase 7 — Public Dealership Storefront, Team Seats & 3D Telemetry', 
         });
     });
 
-    test('returns 404 for unverified dealership microsite and strips white-label when Starter/expired', async () => {
-        const pendingRes = await request(app).get('/api/dealers/pending-motors');
+    test('requires auth (401), returns 404 for unverified dealership microsite and strips white-label when Starter/expired', async () => {
+        expect((await request(app).get('/api/dealers/capital-motors')).status).toBe(401);
+
+        const pendingRes = await request(app).get('/api/dealers/pending-motors').set('Authorization', `Bearer ${dealerToken}`);
         expect(pendingRes.status).toBe(404);
 
-        const starterRes = await request(app).get('/api/dealers/capital-motors');
+        const starterRes = await request(app).get('/api/dealers/capital-motors').set('Authorization', `Bearer ${dealerToken}`);
         expect(starterRes.status).toBe(200);
         expect(starterRes.body.dealer.branding.white_label_active).toBe(false);
         expect(starterRes.body.dealer.branding.logo_url).toBeNull();
@@ -146,7 +148,7 @@ describe('Phase 7 — Public Dealership Storefront, Team Seats & 3D Telemetry', 
 
         // Upgrade to Pro -> white-label activates
         subRow = { tier: 'pro', seat_limit: 5, monthly_scan_quota: 60, white_label_enabled: true, expires_at: null };
-        const proRes = await request(app).get('/api/dealers/capital-motors');
+        const proRes = await request(app).get('/api/dealers/capital-motors').set('Authorization', `Bearer ${dealerToken}`);
         expect(proRes.status).toBe(200);
         expect(proRes.body.dealer.branding.white_label_active).toBe(true);
         expect(proRes.body.dealer.branding.logo_url).toBe('https://cdn.autolens.pk/logo.png');

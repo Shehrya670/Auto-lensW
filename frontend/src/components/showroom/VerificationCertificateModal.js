@@ -18,6 +18,8 @@ const MTMIS_LABELS = {
 function VerificationCertificateModal({ open, onClose, slug, fallbackVehicle, verifyLabel }) {
     const [cert, setCert] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [pdfBusy, setPdfBusy] = useState(false);
+    const [pdfError, setPdfError] = useState('');
 
     useEffect(() => {
         if (!open || !slug) return undefined;
@@ -34,7 +36,24 @@ function VerificationCertificateModal({ open, onClose, slug, fallbackVehicle, ve
 
     if (!open) return null;
 
-    const pdfUrl = `${(api?.defaults?.baseURL || '/api').replace(/\/+$/, '')}/showroom/${slug}/certificate.pdf`;
+    const handleDownloadPdf = async () => {
+        setPdfBusy(true);
+        setPdfError('');
+        try {
+            const res = await api.get(`/showroom/${slug}/certificate.pdf`, { responseType: 'blob' });
+            const blobUrl = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = `AutoLens-Certificate-${cert?.certificate_code || slug}.pdf`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+        } catch (err) {
+            setPdfError(err.response?.data?.error || 'Could not download certificate PDF.');
+        } finally {
+            setPdfBusy(false);
+        }
+    };
+
     const summaryEntries = Object.entries(cert?.checks_breakdown || fallbackVehicle?.verification_summary || {});
     const flags = cert?.flags || [];
     const jdm = cert?.jdm || null;
@@ -51,15 +70,16 @@ function VerificationCertificateModal({ open, onClose, slug, fallbackVehicle, ve
                             <p className="cert-code">Certificate ID: <code>{cert.certificate_code}</code></p>
                         )}
                     </div>
-                    <a
-                        href={pdfUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    <button
+                        type="button"
                         className="btn btn-primary btn-sm"
+                        onClick={handleDownloadPdf}
+                        disabled={pdfBusy}
                     >
-                        <FaDownload aria-hidden="true" /> Printable PDF / QR
-                    </a>
+                        <FaDownload aria-hidden="true" /> {pdfBusy ? 'Downloading…' : 'Printable PDF / QR'}
+                    </button>
                 </div>
+                {pdfError && <div className="alert alert-error" role="alert">{pdfError}</div>}
 
                 {loading && <p className="capture-hint">Loading full verification breakdown…</p>}
 

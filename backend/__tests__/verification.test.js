@@ -180,13 +180,19 @@ describe('Phase 6 — Verification Endpoints (/api/verify, /api/vehicles/:id/doc
         );
     });
 
-    test('serves PII-redacted JSON certificate and application/pdf certificate with QR code', async () => {
-        const jsonRes = await request(app).get('/api/showroom/demo-rocky-2023/certificate');
+    test('serves PII-redacted JSON & PDF certificate with JWT (401 when logged out)', async () => {
+        expect((await request(app).get('/api/showroom/demo-rocky-2023/certificate')).status).toBe(401);
+
+        const jsonRes = await request(app)
+            .get('/api/showroom/demo-rocky-2023/certificate')
+            .set('Authorization', `Bearer ${sellerToken}`);
         expect(jsonRes.status).toBe(200);
         expect(jsonRes.body.certificate.certificate_code).toMatch(/^AL-00088-/);
         expect(jsonRes.body.certificate.checks_breakdown.owner_cnic).toBeUndefined();
 
-        const pdfRes = await request(app).get('/api/showroom/demo-rocky-2023/certificate.pdf');
+        const pdfRes = await request(app)
+            .get('/api/showroom/demo-rocky-2023/certificate.pdf')
+            .set('Authorization', `Bearer ${sellerToken}`);
         expect(pdfRes.status).toBe(200);
         expect(pdfRes.headers['content-type']).toMatch(/application\/pdf/i);
         expect(pdfRes.body.toString('utf8').startsWith('%PDF-1.4')).toBe(true);

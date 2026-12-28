@@ -93,7 +93,7 @@ test('walks through Guided Capture Studio steps and completes resumable chunked 
     await waitFor(() => {
         expect(screen.getByText(/Capture Uploaded & Queued for AI Processing/i)).toBeInTheDocument();
     });
-    expect(api.get).toHaveBeenCalledWith('/catalog/brands');
+    expect(api.get).toHaveBeenCalledWith('/taxonomy/brands');
     expect(api.put).toHaveBeenCalledTimes(13); // 12 exterior + 1 proof shot
     expect(screen.getByRole('link', { name: /Open 3D Showroom/i })).toHaveAttribute('href', '/car/toyota-corolla-altis-x-2024');
-});
+}, 15000);

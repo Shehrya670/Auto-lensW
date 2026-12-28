@@ -1,118 +1,170 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { FaCamera, FaCar, FaCheckCircle, FaEdit, FaEye, FaPause, FaTrash } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './Toast';
-import api, { BASE_URL } from '../api';
-import { FaPlus, FaTrash, FaCheckCircle, FaCar } from 'react-icons/fa';
+import api from '../api';
+import { formatPKR } from '../lib/format';
 
+/**
+ * Seller & Dealer 3D Vehicle Listings Manager (/my-listings)
+ * Backed by /api/vehicles/mine (vehicles_3d). Supports inline price/mileage edits
+ * (automatically logged to listing_audit_events & vehicle_price_history when live)
+ * and lifecycle status transitions (published / paused / reserved / sold).
+ */
 function MyListings() {
     const { user } = useAuth();
     const navigate = useNavigate();
     const toast = useToast();
-    const [cars, setCars] = useState([]);
+    const [vehicles, setVehicles] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [editingId, setEditingId] = useState(null);
+    const [editForm, setEditForm] = useState({ asking_price: '', mileage_km: '' });
 
     useEffect(() => {
         if (!user) { setLoading(false); return; }
-        api.get('/user/cars')
-            .then(r => setCars(r.data.cars || []))
-            .catch(() => toast.error('Failed to load listings'))
+        api.get('/vehicles/mine')
+            .then((r) => setVehicles(r.data.vehicles || []))
+            .catch(() => toast.error('Failed to load your 3D listings'))
             .finally(() => setLoading(false));
-    }, [user]); // eslint-disable-line
+    }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (!user) return (
-        <div className="auth-container">
-            <div className="auth-card" style={{ textAlign:'center' }}>
-                <h2>My Listings</h2>
-                <p className="auth-subtitle">Log in to manage your listings.</p>
-                <button className="btn btn-primary btn-full" onClick={() => navigate('/login')}>Login</button>
+    if (!user) {
+        return (
+            <div className="auth-container">
+                <div className="auth-card" style={{ textAlign: 'center' }}>
+                    <h2>My 3D Listings</h2>
+                    <p className="auth-subtitle">Log in to manage your 360° vehicle listings.</p>
+                    <button type="button" className="btn btn-primary btn-full" onClick={() => navigate('/login')}>Login</button>
+                </div>
             </div>
-        </div>
-    );
+        );
+    }
 
-    const handleDelete = async (id) => {
-        if (!window.confirm('Delete this listing?')) return;
+    const changeStatus = async (id, nextStatus) => {
         try {
-            await api.delete(`/cars/${id}`);
-            setCars(prev => prev.filter(c => c.id !== id));
-            toast.success('Listing deleted');
-        } catch {
-            toast.error('Failed to delete listing');
+            const res = await api.post(`/vehicles/${id}/status`, { status: nextStatus });
+            setVehicles((prev) => prev.map((v) => (v.id === id ? { ...v, status: res.data.vehicle.status } : v)));
+            toast.success(`Listing marked ${nextStatus}`);
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Could not update listing status');
         }
     };
 
-    const handleMarkSold = async (id) => {
+    const deleteDraft = async (id) => {
+        if (!window.confirm('Delete this draft 3D vehicle?')) return;
         try {
-            await api.put(`/cars/${id}`, { status: 'sold' });
-            setCars(prev => prev.map(c => c.id === id ? { ...c, status: 'sold' } : c));
-            toast.success('Marked as sold');
-        } catch {
-            toast.error('Failed to update listing');
+            await api.delete(`/vehicles/${id}`);
+            setVehicles((prev) => prev.filter((v) => v.id !== id));
+            toast.success('Draft deleted');
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Only draft vehicles can be deleted');
         }
     };
 
-    const getImageUrl = (url) => url
-        ? (url.startsWith('http') ? url : `${BASE_URL}${url}`)
-        : null;
+    const startEdit = (v) => {
+        setEditingId(v.id);
+        setEditForm({ asking_price: String(v.asking_price || ''), mileage_km: v.mileage_km != null ? String(v.mileage_km) : '' });
+    };
 
-    const statusClass = { available: 'available', sold: 'sold', pending: 'pending' };
+    const saveEdit = async (id) => {
+        try {
+            const payload = { asking_price: Number(editForm.asking_price) };
+            if (editForm.mileage_km !== '') payload.mileage_km = Number(editForm.mileage_km);
+            const res = await api.put(`/vehicles/${id}`, payload);
+            setVehicles((prev) => prev.map((v) => (v.id === id ? { ...v, asking_price: res.data.vehicle.asking_price, mileage_km: res.data.vehicle.mileage_km } : v)));
+            setEditingId(null);
+            toast.success('Updated listing (price/mileage edits are audit-logged)');
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Could not update listing');
+        }
+    };
 
     return (
-        <div className="mylistings-page">
-            <div className="page-header">
-                <h1 className="page-title">My Listings</h1>
-                <Link to="/sell" className="btn btn-primary">
-                    <FaPlus /> New Listing
+        <div className="capture-page">
+            <div className="capture-header">
+                <div>
+                    <span className="eyebrow">3D Garage</span>
+                    <h1>My 3D Listings</h1>
+                    <p className="capture-subtitle">Manage your 360° scans, adjust asking prices, and mark vehicles reserved or sold.</p>
+                </div>
+                <Link to="/capture" className="btn btn-primary">
+                    <FaCamera aria-hidden="true" /> New 3D Scan
                 </Link>
             </div>
 
             {loading ? (
-                <div className="loading-center"><div className="spinner" /></div>
-            ) : cars.length === 0 ? (
+                <div className="loading-center"><div className="spinner" role="status" aria-label="Loading listings" /></div>
+            ) : vehicles.length === 0 ? (
                 <div className="empty-state">
                     <div className="empty-icon"><FaCar /></div>
-                    <h3>No listings yet</h3>
-                    <p>Post your first car and start selling today!</p>
-                    <Link to="/sell" className="btn btn-primary">Post a Car</Link>
+                    <h3>No 3D listings yet</h3>
+                    <p>Use the Guided Capture Studio to scan your first vehicle in 360°.</p>
+                    <Link to="/capture" className="btn btn-primary">Start 3D Capture</Link>
                 </div>
             ) : (
-                cars.map(car => {
-                    const imgUrl = getImageUrl(car.primary_image);
-                    return (
-                        <div key={car.id} className="listing-card">
+                <div style={{ display: 'grid', gap: '0.85rem' }}>
+                    {vehicles.map((v) => (
+                        <article key={v.id} className="listing-card">
                             <div className="listing-thumb">
-                                {imgUrl ? (
-                                    <img src={imgUrl} alt={car.title} />
-                                ) : (
-                                    <div className="no-image-placeholder" style={{ height:'100%' }}>
-                                        <FaCar style={{ fontSize:'1.5rem', opacity:0.2 }} />
+                                {v.hero_image ? <img src={v.hero_image} alt={v.title} /> : (
+                                    <div className="no-image-placeholder" style={{ height: '100%' }}>
+                                        <FaCar style={{ fontSize: '1.5rem', opacity: 0.2 }} />
                                     </div>
                                 )}
                             </div>
                             <div className="listing-info">
-                                <div className="listing-title">{car.title || `${car.year} ${car.make} ${car.model}`}</div>
-                                <div className="listing-price">PKR {Number(car.price).toLocaleString()}</div>
+                                <div className="listing-title">{v.title}</div>
+                                <div className="listing-price">{formatPKR(v.asking_price)}</div>
                                 <div className="listing-meta">
-                                    {car.year} • {car.fuel_type} • {car.transmission} • {car.mileage ? `${Number(car.mileage).toLocaleString()} km` : ''}
+                                    {v.city} · {v.frame_count || 0} angles · {v.view_count || 0} views · {v.whatsapp_click_count || 0} WA clicks
                                 </div>
-                                <span className={`status-badge ${statusClass[car.status] || 'available'}`}>
-                                    {car.status || 'available'}
-                                </span>
+                                <div className="showroom-badges" style={{ marginTop: '0.35rem' }}>
+                                    <span className={`badge ${v.status === 'published' ? 'badge-pistachio' : v.status === 'sold' ? 'badge-danger' : 'badge-tint'}`}>
+                                        {v.status.toUpperCase()}
+                                    </span>
+                                    <span className="badge badge-tint">{v.verification_status}</span>
+                                </div>
+
+                                {editingId === v.id && (
+                                    <div className="capture-controls-row" style={{ marginTop: '0.6rem', flexWrap: 'wrap' }}>
+                                        <input type="number" placeholder="Price PKR" value={editForm.asking_price} onChange={(e) => setEditForm({ ...editForm, asking_price: e.target.value })} style={{ width: '140px' }} />
+                                        <input type="number" placeholder="Mileage km" value={editForm.mileage_km} onChange={(e) => setEditForm({ ...editForm, mileage_km: e.target.value })} style={{ width: '120px' }} />
+                                        <button type="button" className="btn btn-primary btn-sm" onClick={() => saveEdit(v.id)}>Save</button>
+                                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingId(null)}>Cancel</button>
+                                    </div>
+                                )}
                             </div>
-                            <div className="listing-actions">
-                                <button className="action-btn" onClick={() => navigate(`/listings/${car.id}`)}>View</button>
-                                {car.status !== 'sold' && (
-                                    <button className="action-btn success" onClick={() => handleMarkSold(car.id)}>
-                                        <FaCheckCircle /> Mark Sold
+                            <div className="listing-actions" style={{ flexWrap: 'wrap' }}>
+                                <Link to={`/car/${v.slug}`} className="action-btn"><FaEye aria-hidden="true" /> Showroom</Link>
+                                <button type="button" className="action-btn" onClick={() => startEdit(v)}><FaEdit aria-hidden="true" /> Edit</button>
+                                {v.status !== 'published' && v.status !== 'sold' && (
+                                    <button type="button" className="action-btn success" onClick={() => changeStatus(v.id, 'published')}>
+                                        <FaCheckCircle aria-hidden="true" /> Publish
                                     </button>
                                 )}
-                                <button className="action-btn danger" onClick={() => handleDelete(car.id)}>
-                                    <FaTrash /> Delete
-                                </button>
+                                {v.status === 'published' && (
+                                    <>
+                                        <button type="button" className="action-btn" onClick={() => changeStatus(v.id, 'paused')}>
+                                            <FaPause aria-hidden="true" /> Pause
+                                        </button>
+                                        <button type="button" className="action-btn" onClick={() => changeStatus(v.id, 'reserved')}>Reserve</button>
+                                    </>
+                                )}
+                                {v.status !== 'sold' && (
+                                    <button type="button" className="action-btn success" onClick={() => changeStatus(v.id, 'sold')}>
+                                        Mark Sold
+                                    </button>
+                                )}
+                                {v.status === 'draft' && (
+                                    <button type="button" className="action-btn danger" onClick={() => deleteDraft(v.id)}>
+                                        <FaTrash aria-hidden="true" /> Delete
+                                    </button>
+                                )}
                             </div>
-                        </div>
-                    );
-                })
+                        </article>
+                    ))}
+                </div>
             )}
         </div>
     );

@@ -160,12 +160,13 @@ async function getShowroomDetail(slug) {
     const availability = buildAvailabilityState(vehicle);
 
     const isDemo = Boolean(vehicle.is_demo || vehicle.dealer_is_demo);
+    const phonePrivate = Boolean(vehicle.phone_privacy);
     const rawWa = vehicle.whatsapp_number || vehicle.dealer_phone || vehicle.owner_whatsapp || vehicle.owner_phone || null;
     const rawCall = vehicle.contact_phone || vehicle.dealer_phone || vehicle.owner_phone || null;
 
-    // Never expose demo placeholder phone numbers directly as real contacts.
+    // Never expose demo placeholder numbers OR sellers who enabled Phone Privacy Mode.
     const whatsappUrl =
-        availability.is_available && !isDemo
+        availability.is_available && !isDemo && !phonePrivate
             ? buildWhatsAppUrl({
                   phone: rawWa,
                   title: vehicle.title,
@@ -232,6 +233,18 @@ async function getShowroomDetail(slug) {
             status: vehicle.status,
             verification_status: vehicle.verification_status,
             verification_summary: vehicle.verification_summary || {},
+            phone_privacy: phonePrivate,
+            open_to_exchange: Boolean(vehicle.open_to_exchange),
+            is_fixed_price: Boolean(vehicle.is_fixed_price),
+            warranty_badge: vehicle.warranty_badge || null,
+            return_window_days: vehicle.return_window_days !== null && vehicle.return_window_days !== undefined ? Number(vehicle.return_window_days) : null,
+            usage_declaration: vehicle.usage_declaration || 'personal_family',
+            owner_count: vehicle.owner_count !== null && vehicle.owner_count !== undefined ? Number(vehicle.owner_count) : null,
+            inspection_score: vehicle.inspection_score !== null && vehicle.inspection_score !== undefined ? Number(vehicle.inspection_score) : null,
+            paint_map_json: vehicle.paint_map_json || {},
+            hybrid_soh_pct: vehicle.hybrid_soh_pct !== null && vehicle.hybrid_soh_pct !== undefined ? Number(vehicle.hybrid_soh_pct) : null,
+            engine_audio_url: vehicle.engine_audio_url || null,
+            days_on_market: vehicle.published_at ? Math.max(0, Math.floor((Date.now() - new Date(vehicle.published_at).getTime()) / 86400000)) : 0,
             is_demo: isDemo,
             view_count: vehicle.view_count + 1,
             created_at: vehicle.created_at,
@@ -318,7 +331,8 @@ async function getShowroomDetail(slug) {
         contact: {
             can_whatsapp: Boolean(whatsappUrl),
             whatsapp_url: whatsappUrl,
-            phone: availability.is_available && !isDemo ? rawCall : null,
+            phone: availability.is_available && !isDemo && !phonePrivate ? rawCall : null,
+            phone_hidden_by_privacy: phonePrivate,
             demo_contact_hidden: isDemo,
         },
         share,

@@ -17,15 +17,15 @@ function Footer() {
             <div className="footer-content">
                 <div className="footer-brand">
                     <Link to="/" className="nav-logo" aria-label="AutoLens home"><BrandWordmark size={26} /></Link>
-                    <p>Pakistan's AI-powered 360° automotive visualization, document verification, and trusted car marketplace.</p>
+                    <p>Pakistan’s AI-powered 3D verified used &amp; JDM car marketplace and dealership showroom platform.</p>
                 </div>
 
                 <div className="footer-col">
                     <h4>Marketplace</h4>
                     <ul>
-                        <li><Link to="/cars">Browse cars</Link></li>
-                        <li><Link to="/3d-marketplace">3D Marketplace</Link></li>
+                        <li><Link to="/cars">Browse 3D cars</Link></li>
                         <li><Link to="/verify-chassis">Verify JDM chassis</Link></li>
+                        <li><Link to="/valuation">Car valuation</Link></li>
                         <li><Link to="/#how-it-works">How it works</Link></li>
                     </ul>
                 </div>
@@ -46,7 +46,7 @@ function Footer() {
                             <>
                                 <li><Link to={profileLink}>{user.user_type === 'admin' ? 'Admin console' : 'Your profile'}</Link></li>
                                 {user.user_type !== 'admin' && <li><Link to="/capture">3D Capture Studio</Link></li>}
-                                <li><Link to="/cars">Marketplace</Link></li>
+                                <li><Link to="/cars">3D Marketplace</Link></li>
                             </>
                         ) : (
                             <>
@@ -59,8 +59,8 @@ function Footer() {
                 </div>
             </div>
             <div className="footer-bottom">
-                <span>© {new Date().getFullYear()} AutoLens. All rights reserved.</span>
-                <span>Dealers, offers and prices marked DEMO are illustrative data for this MVP.</span>
+                <span>© {new Date().getFullYear()} AutoLens v2.0. All rights reserved.</span>
+                <span>Listings and dealers marked DEMO contain illustrative data. Phase 2 partner modules are marked STUB.</span>
             </div>
         </footer>
     );

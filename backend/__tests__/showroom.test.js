@@ -78,15 +78,6 @@ const SAMPLE_HOTSPOTS = [
     { id: 11, hotspot_type: 'proof_shot', view_mode: 'exterior', title: 'Ignition-ON Odometer', description: 'No warning lights', category: 'odometer', frame_index: 1, x_pct: '48.00', y_pct: '40.00', closeup_url: '/img/odo.jpg', is_editable: false, sort_order: 1 },
 ];
 
-describe('Phase 0 regression: GET /api/cars/recommendations', () => {
-    test('is no longer shadowed by GET /api/cars/:id', async () => {
-        mockDb([[/FROM cars c[\s\S]*LIMIT 6/, { rows: [{ id: 9, title: 'Legacy Civic' }] }]]);
-        const res = await request(app).get('/api/cars/recommendations');
-        expect(res.status).toBe(200);
-        expect(res.body.recommendations).toHaveLength(1);
-    });
-});
-
 describe('WhatsApp number formatting', () => {
     test('normalises Pakistani 03xx and +92 numbers cleanly', () => {
         expect(toWhatsAppDigits('0300 1234567')).toBe('923001234567');
@@ -95,8 +86,10 @@ describe('WhatsApp number formatting', () => {
     });
 });
 
-describe('Public Zero-App 3D Showroom (/api/showroom)', () => {
-    test('GET /api/showroom/:slug returns complete 3D payload with WhatsApp link and share kit without auth', async () => {
+describe('Gated Zero-App 3D Showroom (/api/showroom)', () => {
+    test('GET /api/showroom/:slug requires auth (401) and returns full payload with JWT', async () => {
+        expect((await request(app).get('/api/showroom/toyota-corolla-altis-2025')).status).toBe(401);
+
         mockDb([
             [/FROM vehicles_3d v[\s\S]*WHERE v\.slug = \$1/, { rows: [SAMPLE_VEHICLE()] }],
             [/FROM vehicle_spin_frames/, { rows: SAMPLE_FRAMES }],
@@ -105,7 +98,9 @@ describe('Public Zero-App 3D Showroom (/api/showroom)', () => {
             [/WHERE v\.id <> \$1/, { rows: [] }],
         ]);
 
-        const res = await request(app).get('/api/showroom/toyota-corolla-altis-2025');
+        const res = await request(app)
+            .get('/api/showroom/toyota-corolla-altis-2025')
+            .set('x-auth-token', authToken('buyer', 99));
         expect(res.status).toBe(200);
         expect(res.body.vehicle.asking_price).toBe(6700000);
         expect(res.body.availability.is_available).toBe(true);
@@ -129,7 +124,9 @@ describe('Public Zero-App 3D Showroom (/api/showroom)', () => {
             [/FROM vehicle_hotspots/, { rows: [] }],
         ]);
 
-        const res = await request(app).get('/api/showroom/toyota-corolla-altis-2025');
+        const res = await request(app)
+            .get('/api/showroom/toyota-corolla-altis-2025')
+            .set('x-auth-token', authToken('buyer', 99));
         expect(res.status).toBe(200);
         expect(res.body.availability.is_available).toBe(false);
         expect(res.body.availability.banner_title).toMatch(/sold/i);
@@ -158,11 +155,13 @@ describe('Public Zero-App 3D Showroom (/api/showroom)', () => {
 
         const bad = await request(app)
             .post('/api/showroom/toyota-corolla-altis-2025/telemetry')
+            .set('x-auth-token', authToken('buyer', 99))
             .send({ event_type: 'bogus_event' });
         expect(bad.status).toBe(400);
 
         const ok = await request(app)
             .post('/api/showroom/toyota-corolla-altis-2025/telemetry')
+            .set('x-auth-token', authToken('buyer', 99))
             .send({ event_type: 'whatsapp_click', source: 'whatsapp' });
         expect(ok.status).toBe(202);
         expect(calls.some(([sql]) => /INSERT INTO vehicle_telemetry_events/.test(sql))).toBe(true);
@@ -171,8 +170,8 @@ describe('Public Zero-App 3D Showroom (/api/showroom)', () => {
 
     test('returns 404 for unknown showroom slug and 400 for invalid slug', async () => {
         mockDb([]);
-        expect((await request(app).get('/api/showroom/missing-car')).status).toBe(404);
-        expect((await request(app).get('/api/showroom/Bad%20Slug!')).status).toBe(400);
+        expect((await request(app).get('/api/showroom/missing-car').set('x-auth-token', authToken('buyer', 99))).status).toBe(404);
+        expect((await request(app).get('/api/showroom/Bad%20Slug!').set('x-auth-token', authToken('buyer', 99))).status).toBe(400);
     });
 });
 

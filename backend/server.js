@@ -62,134 +62,99 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth', authLimiter);
 
-app.use('/api/auth', require('./routes/auth'));
-const { authMiddleware } = require('./middleware/auth');
-app.use('/api/cars', require('./routes/cars'));
-app.use('/api/favorites', require('./routes/favorites'));
-
-// AutoLens 3D Showroom, Capture Studio, Processing Pipeline & Digital Twin APIs
+// ── Core Auth, Account Security & Shared Taxonomy ────────────────────────────
 const { verifyRouter, vehicleDocsRouter, showroomCertRouter } = require('./routes/verification');
 const { storefrontRouter } = require('./routes/storefront');
 const { taxRouter, savedSearchRouter, reportRouter } = require('./routes/marketplace3d');
+const {
+    savedVehiclesRouter,
+    chatRouter,
+    offersRouter,
+    bookingsRouter,
+    checklistRouter,
+    financeRouter,
+} = require('./routes/v2Deals');
+const {
+    historyAndInspectionRouter,
+    valuationRouter,
+    dealerReviewsRouter,
+    accountSecurityRouter,
+    scaleStubsRouter,
+} = require('./routes/v2EdgeAndScale');
+
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/auth', accountSecurityRouter);
+app.use('/api/taxonomy', require('./routes/taxonomy'));
+
+// ── Public Utilities (JDM Chassis Lookup & WhatsApp /og Preview Only) ────────
 app.use('/api/verify', verifyRouter);
-app.use('/api/dealers', storefrontRouter);
 app.use('/api/tax-schedules', taxRouter);
-app.use('/api/saved-searches', savedSearchRouter);
+app.use('/api/finance', financeRouter);
+app.use('/api/valuation', valuationRouter);
+
+// ── AutoLens v2.0 3D Showroom, Capture, Pipeline & Marketplace ───────────────
 app.use('/api/showroom', showroomCertRouter);
 app.use('/api/showroom', require('./routes/showroom'));
+app.use('/api/saved-searches', savedSearchRouter);
+app.use('/api/saved-vehicles', savedVehiclesRouter);
 app.use('/api/vehicles', require('./routes/processing'));
 app.use('/api/vehicles', require('./routes/condition'));
 app.use('/api/vehicles', require('./routes/voiceover'));
 app.use('/api/vehicles', vehicleDocsRouter);
 app.use('/api/vehicles', reportRouter);
 app.use('/api/vehicles', require('./routes/vehicles'));
+app.use('/api/v2/vehicles', historyAndInspectionRouter);
 app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/internal/ai-worker', require('./routes/aiWebhook'));
 
-// Marketplace & Deal Intelligence APIs
-app.use('/api/catalog', require('./routes/catalog'));
-app.use('/api/enquiries', require('./routes/enquiries'));
-app.use('/api/saved-cars', require('./routes/savedCars'));
+// ── In-App Deal Flow, Privacy Chat, Bookings & Closing Checklist ─────────────
+app.use('/api/chat', chatRouter);
+app.use('/api/offers', offersRouter);
+app.use('/api/bookings', bookingsRouter);
+app.use('/api/deals', checklistRouter);
+
+// ── B2B Dealer Portal, Storefronts, Admin Console & Notifications ────────────
+app.use('/api/dealers', storefrontRouter);
+app.use('/api/dealers', dealerReviewsRouter);
 app.use('/api/dealer', require('./routes/dealer'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/notifications', require('./routes/notifications'));
-app.use('/api/v1', require('./routes/dealScore'));
 
-// Keep legacy aliases for backwards compatibility
-app.get('/api/user/cars', authMiddleware, async (req, res, next) => {
-    try {
-        const result = await pool.query(
-            `SELECT c.*,
-                    (SELECT image_url FROM car_images WHERE car_id = c.id AND is_primary = true LIMIT 1) AS primary_image
-             FROM cars c
-             WHERE c.user_id = $1
-             ORDER BY c.created_at DESC`,
-            [req.user.id]
-        );
-        res.json({ success: true, count: result.rows.length, cars: result.rows });
-    } catch (err) {
-        next(err);
-    }
-});
-
-app.get('/api/search', async (req, res, next) => {
-    try {
-        const { q, make, model, minYear, maxYear, minPrice, maxPrice, fuel_type, transmission } = req.query;
-        let query = `
-            SELECT c.*, u.name AS seller_name,
-                   (SELECT image_url FROM car_images WHERE car_id = c.id AND is_primary = true LIMIT 1) AS primary_image
-            FROM cars c JOIN users u ON c.user_id = u.id
-            WHERE c.status = 'available'
-        `;
-        const params = [];
-        let idx = 1;
-
-        if (q) {
-            query += ` AND (c.title ILIKE $${idx} OR c.make ILIKE $${idx} OR c.model ILIKE $${idx})`;
-            params.push(`%${q}%`);
-            idx++;
-        }
-        if (make) { query += ` AND LOWER(c.make) = LOWER($${idx++})`; params.push(make); }
-        if (model) { query += ` AND LOWER(c.model) = LOWER($${idx++})`; params.push(model); }
-        if (minYear) { query += ` AND c.year >= $${idx++}`; params.push(parseInt(minYear, 10)); }
-        if (maxYear) { query += ` AND c.year <= $${idx++}`; params.push(parseInt(maxYear, 10)); }
-        if (minPrice) { query += ` AND c.price >= $${idx++}`; params.push(parseFloat(minPrice)); }
-        if (maxPrice) { query += ` AND c.price <= $${idx++}`; params.push(parseFloat(maxPrice)); }
-        if (fuel_type) { query += ` AND c.fuel_type = $${idx++}`; params.push(fuel_type); }
-        if (transmission) { query += ` AND c.transmission = $${idx++}`; params.push(transmission); }
-
-        query += ' ORDER BY c.created_at DESC LIMIT 60';
-
-        const result = await pool.query(query, params);
-        res.json({ success: true, count: result.rows.length, results: result.rows });
-    } catch (err) {
-        next(err);
-    }
-});
-
-app.get('/api/recommendations', async (_req, res, next) => {
-    try {
-        const result = await pool.query(
-            `SELECT c.*, u.name AS seller_name,
-                    (SELECT image_url FROM car_images WHERE car_id = c.id AND is_primary = true LIMIT 1) AS primary_image
-             FROM cars c JOIN users u ON c.user_id = u.id
-             WHERE c.status = 'available'
-             ORDER BY c.created_at DESC LIMIT 6`
-        );
-        res.json({ success: true, recommendations: result.rows });
-    } catch (err) {
-        next(err);
-    }
-});
+// ── Phase 2 [SCALE] Clean Adapter Stubs ──────────────────────────────────────
+app.use('/api/stubs', scaleStubsRouter);
 
 app.get('/healthz', (_req, res) => {
-    res.json({ status: 'ok', service: 'auto-lens-backend' });
+    res.json({ status: 'ok', service: 'auto-lens-backend', version: '2.0.0' });
 });
 
 app.get('/readyz', async (_req, res) => {
     try {
         await pool.query('SELECT 1');
         res.json({ status: 'ready' });
-    } catch (err) {
+    } catch {
         res.status(503).json({ status: 'not_ready', message: 'Database unavailable' });
     }
 });
 
 app.get('/', (_req, res) => {
     res.json({
-        message: 'Welcome to Auto Lens API',
-        version: '2.1.0',
+        message: 'Welcome to AutoLens v2.0 API (Used & JDM 3D Verified Marketplace)',
+        version: '2.0.0',
         status: 'running',
         endpoints: {
             auth: '/api/auth',
+            taxonomy: '/api/taxonomy',
             showroom: '/api/showroom',
             vehicles: '/api/vehicles',
-            cars: '/api/cars',
-            favorites: '/api/favorites',
-            search: '/api/search',
-            catalog: '/api/catalog',
-            enquiries: '/api/enquiries',
-            dealScore: '/api/v1/deal-score',
+            chat: '/api/chat',
+            offers: '/api/offers',
+            bookings: '/api/bookings',
+            finance: '/api/finance',
+            valuation: '/api/valuation',
+            verify: '/api/verify/jdm-chassis',
+            dealers: '/api/dealers',
+            admin: '/api/admin',
+            stubs: '/api/stubs',
             health: '/healthz',
             ready: '/readyz',
         },
@@ -213,7 +178,7 @@ app.use((err, _req, res, _next) => {
 
 if (require.main === module) {
     app.listen(PORT, () => {
-        console.log(`Server listening on port ${PORT}`);
+        console.log(`AutoLens v2.0 API listening on port ${PORT}`);
         if (allowedOrigins.length > 0) {
             console.log(`CORS allowed origins: ${allowedOrigins.join(', ')}`);
         }

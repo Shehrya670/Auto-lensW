@@ -1,65 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api';
 import DealerLayout from './DealerLayout';
-
-const weekLabel = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-
-/** Single-series column chart (one hue, no legend — the title names it), with per-bar tooltip and a table view. */
-function WeeklyEnquiriesChart({ weeks }) {
-    const [active, setActive] = useState(null);
-    const [asTable, setAsTable] = useState(false);
-    const max = Math.max(...weeks.map((w) => w.enquiries));
-    const top = Math.max(2, Math.ceil(max / 2) * 2); // even, readable axis maximum
-    const ticks = [top, top / 2, 0];
-
-    return (
-        <section className="chart-card" aria-labelledby="weekly-title">
-            <header className="chart-head">
-                <div>
-                    <h2 id="weekly-title">Enquiries per week</h2>
-                    <p>Last 8 weeks, excluding enquiries withdrawn by buyers.</p>
-                </div>
-                <button type="button" className="link-btn" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>
-                    {asTable ? 'Show as chart' : 'Show as table'}
-                </button>
-            </header>
-
-            {asTable ? (
-                <table className="data-table">
-                    <thead><tr><th scope="col">Week starting</th><th scope="col">Enquiries</th><th scope="col">Answered</th></tr></thead>
-                    <tbody>{weeks.map((w) => <tr key={w.week_start}><td>{weekLabel(w.week_start)}</td><td>{w.enquiries}</td><td>{w.responded}</td></tr>)}</tbody>
-                </table>
-            ) : (
-                <div className="column-chart" role="group" aria-label="Enquiries per week, column chart">
-                    <div className="chart-axis" aria-hidden="true">{ticks.map((t) => <span key={t}>{t}</span>)}</div>
-                    <div className="chart-plot">
-                        <div className="chart-grid" aria-hidden="true"><i /><i /><i /></div>
-                        <div className="chart-bars">
-                            {weeks.map((w, i) => (
-                                <div className="chart-col" key={w.week_start}>
-                                    <button type="button" className="chart-hit"
-                                        aria-label={`Week of ${weekLabel(w.week_start)}: ${w.enquiries} enquiries, ${w.responded} answered`}
-                                        onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
-                                        onFocus={() => setActive(i)} onBlur={() => setActive(null)}>
-                                        <span className="chart-bar" style={{ height: `${(w.enquiries / top) * 100}%` }} />
-                                    </button>
-                                    {active === i && (
-                                        <div className="chart-tip" role="tooltip">
-                                            <strong>Week of {weekLabel(w.week_start)}</strong>
-                                            <span>{w.enquiries} enquir{w.enquiries === 1 ? 'y' : 'ies'}</span>
-                                            <span>{w.responded} answered</span>
-                                        </div>
-                                    )}
-                                    <span className="chart-x" aria-hidden="true">{weekLabel(w.week_start)}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            )}
-        </section>
-    );
-}
+import { formatPKR } from '../../lib/format';
 
 function DealerAnalytics() {
     const [data, setData] = useState(null);
@@ -79,43 +22,73 @@ function DealerAnalytics() {
             .catch(() => {});
     }, [range]);
 
-    const hasEnquiries = data?.weekly_enquiries.some((w) => w.enquiries > 0);
-    const hours = data?.median_response_hours;
-    const tiles = stats && data ? [
-        [stats.offer_views.toLocaleString('en-US'), 'Offer views', 'all time'],
-        [stats.total_enquiries, 'Enquiries', 'all time'],
-        [stats.response_rate === null ? '—' : `${stats.response_rate}%`, 'Response rate', 'enquiries answered'],
-        [hours === null ? '—' : hours < 1 ? '< 1 h' : `${hours} h`, 'Median reply time', 'from enquiry to first reply'],
+    const tiles = stats ? [
+        [(stats.total_views || 0).toLocaleString('en-US'), 'Total 3D views', 'all time'],
+        [stats.whatsapp_leads || 0, 'WhatsApp leads', 'all time'],
+        [stats.active_listings || 0, 'Active 3D listings', 'live now'],
+        [stats.aging_30d || 0, 'Aging >30 days', 'needs price review'],
     ] : null;
 
     return (
-        <DealerLayout title="Analytics" subtitle="How buyers interact with your offers.">
+        <DealerLayout title="Analytics" subtitle="How buyers inspect and convert on your 3D showrooms.">
             {error && <div className="alert alert-error" role="alert">Analytics couldn’t be loaded. Please refresh.</div>}
             <div className="stat-tiles">
                 {tiles ? tiles.map(([v, l, hint]) => (
-                    <div className="stat-tile static" key={l}><span className="stat-num">{v}</span><span className="stat-label">{l}</span><span className="stat-hint">{hint}</span></div>
+                    <div className="stat-tile static" key={l}>
+                        <span className="stat-num">{v}</span>
+                        <span className="stat-label">{l}</span>
+                        <span className="stat-hint">{hint}</span>
+                    </div>
                 )) : Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton" style={{ height: 92 }} />)}
             </div>
 
-            {data && (hasEnquiries
-                ? <WeeklyEnquiriesChart weeks={data.weekly_enquiries} />
-                : <div className="empty-state compact"><h3>No enquiries in the last 8 weeks</h3><p>A weekly trend appears here once buyers start enquiring about your offers.</p></div>)}
+            {data?.aging_alerts?.length > 0 && (
+                <section className="dash-section" style={{ marginTop: '1.75rem' }}>
+                    <div className="dash-section-head"><h2>Inventory Aging Alerts (&gt;30 Days)</h2></div>
+                    <div className="table-card"><div className="table-scroll">
+                        <table className="data-table">
+                            <thead><tr><th scope="col">Vehicle</th><th scope="col">Asking Price</th><th scope="col">Days on Market</th></tr></thead>
+                            <tbody>
+                                {data.aging_alerts.map((v) => (
+                                    <tr key={v.id}>
+                                        <td><Link to={`/car/${v.slug}`}>{v.title}</Link></td>
+                                        <td>{formatPKR(v.asking_price)}</td>
+                                        <td><span className="badge badge-danger">{v.days_on_market} days</span></td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div></div>
+                </section>
+            )}
 
             {data && (
                 <section className="dash-section" style={{ marginTop: '2rem' }}>
-                    <div className="dash-section-head"><h2>Most viewed cars</h2></div>
-                    {data.top_vehicles.length === 0 ? (
-                        <div className="empty-state compact"><h3>No offer activity yet</h3><p>Publish offers to start collecting views.</p></div>
+                    <div className="dash-section-head"><h2>Top 3D Vehicles</h2></div>
+                    {(data.top_vehicles || []).length === 0 ? (
+                        <div className="empty-state compact"><h3>No 3D listings yet</h3><p>Scan and publish vehicles to start collecting buyer telemetry.</p></div>
                     ) : (
                         <div className="table-card"><div className="table-scroll">
                             <table className="data-table">
-                                <thead><tr><th scope="col">Car</th><th scope="col">Offers</th><th scope="col">Views</th><th scope="col">Enquiries</th><th scope="col">Enquiries per 100 views</th></tr></thead>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Vehicle</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Price</th>
+                                        <th scope="col">3D Views</th>
+                                        <th scope="col">WA Clicks</th>
+                                        <th scope="col">Days Live</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
                                     {data.top_vehicles.map((v) => (
-                                        <tr key={v.slug}>
-                                            <td>{v.brand} {v.model} {v.variant_name}</td>
-                                            <td>{v.offers}</td><td>{v.views}</td><td>{v.enquiries}</td>
-                                            <td>{v.views >= 20 ? (v.enquiries / v.views * 100).toFixed(1) : <span className="not-provided" title="Shown after 20 views">Too few views</span>}</td>
+                                        <tr key={v.id || v.slug}>
+                                            <td><Link to={`/car/${v.slug}`}>{v.title}</Link></td>
+                                            <td>{v.status}</td>
+                                            <td>{formatPKR(v.asking_price)}</td>
+                                            <td>{v.view_count || 0}</td>
+                                            <td>{v.whatsapp_click_count || 0}</td>
+                                            <td>{v.days_on_market ?? 0}d</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -124,6 +97,7 @@ function DealerAnalytics() {
                     )}
                 </section>
             )}
+
             {telemetry?.summary && (
                 <section className="dash-section" style={{ marginTop: '2rem' }} aria-label="3D Showroom Engagement Telemetry">
                     <div className="dash-section-head">

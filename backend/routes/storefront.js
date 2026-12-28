@@ -9,41 +9,20 @@
 const express = require('express');
 const { param, query } = require('express-validator');
 const pool = require('../db');
+const { authMiddleware } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { toWhatsAppDigits } = require('../services/showroomService');
+const { TIER_DEFAULTS, resolveEntitlements } = require('../services/entitlements');
 
 const router = express.Router();
 
-const TIER_DEFAULTS = {
-    starter: { tier: 'starter', seat_limit: 2, monthly_scan_quota: 15, white_label_enabled: false, branded_plate_enabled: false },
-    pro: { tier: 'pro', seat_limit: 5, monthly_scan_quota: 60, white_label_enabled: true, branded_plate_enabled: true },
-    enterprise: { tier: 'enterprise', seat_limit: 20, monthly_scan_quota: 250, white_label_enabled: true, branded_plate_enabled: true },
-};
-
 function resolveDealerEntitlements(sub) {
-    if (!sub) return { ...TIER_DEFAULTS.starter, is_expired: false };
-    const expired = Boolean(sub.expires_at && new Date(sub.expires_at).getTime() <= Date.now());
-    if (expired) {
-        return {
-            ...TIER_DEFAULTS.starter,
-            original_tier: sub.tier,
-            is_expired: true,
-        };
-    }
-    const base = TIER_DEFAULTS[sub.tier] || TIER_DEFAULTS.starter;
-    return {
-        tier: base.tier,
-        seat_limit: Number(sub.seat_limit || base.seat_limit),
-        monthly_scan_quota: Number(sub.monthly_scan_quota || base.monthly_scan_quota),
-        white_label_enabled: Boolean(sub.white_label_enabled && base.white_label_enabled),
-        branded_plate_enabled: Boolean(sub.white_label_enabled && base.branded_plate_enabled),
-        expires_at: sub.expires_at || null,
-        is_expired: false,
-    };
+    return resolveEntitlements(sub);
 }
 
 router.get(
     '/:slug',
+    authMiddleware,
     [
         param('slug').isString().trim().matches(/^[a-z0-9-]+$/).withMessage('Invalid dealership slug'),
         query('make').optional().isString().trim().isLength({ max: 60 }),

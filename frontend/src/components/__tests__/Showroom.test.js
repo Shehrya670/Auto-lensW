@@ -13,6 +13,14 @@ jest.mock('../../api', () => ({
     BASE_URL: '',
 }));
 
+jest.mock('../../context/AuthContext', () => ({
+    useAuth: () => ({ user: null, loading: false }),
+}));
+
+jest.mock('../../context/SavedCarsContext', () => ({
+    useSavedCars: () => ({ ids: new Set(), ready: true, toggle: jest.fn(), canSave: false }),
+}));
+
 const buildPayload = (overrides = {}) => ({
     success: true,
     vehicle: {
@@ -119,8 +127,11 @@ beforeEach(() => {
 });
 
 describe('Zero-App 3D Showroom Web Player (Phase 1 — Module B)', () => {
-    test('loads zero-auth 3D showroom, rotates angles, zooms, explores hotspots/proof shots, and switches to interior 360°', async () => {
-        api.get.mockResolvedValueOnce({ data: buildPayload() });
+    test('loads 3D showroom, rotates angles, zooms, explores hotspots/proof shots, and switches to interior 360°', async () => {
+        api.get.mockImplementation((url) => {
+            if (String(url).includes('/v2/vehicles/')) return Promise.resolve({ data: { events: [], price_history: [], report: null } });
+            return Promise.resolve({ data: buildPayload() });
+        });
         renderShowroom();
 
         expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('2025 Toyota Corolla Altis 1.6 X CVT');
@@ -164,7 +175,11 @@ describe('Zero-App 3D Showroom Web Player (Phase 1 — Module B)', () => {
     });
 
     test('triggers WhatsApp conversion telemetry, opens Share Kit modal, and opens Verification Summary modal', async () => {
-        api.get.mockResolvedValueOnce({ data: buildPayload() });
+        api.get.mockImplementation((url) => {
+            if (String(url).includes('/v2/vehicles/')) return Promise.resolve({ data: { events: [], price_history: [], report: null } });
+            if (String(url).includes('/certificate')) return Promise.resolve({ data: { certificate: { certificate_code: 'AL-00042-TEST', checks_breakdown: { excise_status: 'mtmis_confirmed' } } } });
+            return Promise.resolve({ data: buildPayload() });
+        });
         renderShowroom();
 
         const waLink = await screen.findByRole('link', { name: /chat on whatsapp/i });
@@ -194,17 +209,20 @@ describe('Zero-App 3D Showroom Web Player (Phase 1 — Module B)', () => {
     });
 
     test('renders Sold/Reserved status banner, disables WhatsApp CTA, hides missing interior toggle, and shows similar 3D cars', async () => {
-        api.get.mockResolvedValueOnce({
-            data: buildPayload({
-                availability: {
-                    is_available: false,
-                    status: 'sold',
-                    banner_title: 'This vehicle has been sold',
-                    banner_message: 'Explore similar available 3D vehicles below.',
-                },
-                media: { interior: null },
-                contact: { can_whatsapp: false, whatsapp_url: null, phone: null, demo_contact_hidden: false },
-            }),
+        api.get.mockImplementation((url) => {
+            if (String(url).includes('/v2/vehicles/')) return Promise.resolve({ data: { events: [], price_history: [], report: null } });
+            return Promise.resolve({
+                data: buildPayload({
+                    availability: {
+                        is_available: false,
+                        status: 'sold',
+                        banner_title: 'This vehicle has been sold',
+                        banner_message: 'Explore similar available 3D vehicles below.',
+                    },
+                    media: { interior: null },
+                    contact: { can_whatsapp: false, whatsapp_url: null, phone: null, demo_contact_hidden: false },
+                }),
+            });
         });
         renderShowroom();
 
@@ -216,7 +234,10 @@ describe('Zero-App 3D Showroom Web Player (Phase 1 — Module B)', () => {
     });
 
     test('embed mode hides breadcrumb and similar showrooms and tags telemetry as embed', async () => {
-        api.get.mockResolvedValueOnce({ data: buildPayload() });
+        api.get.mockImplementation((url) => {
+            if (String(url).includes('/v2/vehicles/')) return Promise.resolve({ data: { events: [], price_history: [], report: null } });
+            return Promise.resolve({ data: buildPayload() });
+        });
         renderShowroom('/embed/car/demo-toyota-corolla-altis-2025', true);
 
         expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('2025 Toyota Corolla Altis 1.6 X CVT');

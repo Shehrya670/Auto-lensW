@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FaSignOutAlt, FaUser, FaHeart, FaList, FaChevronDown, FaThLarge, FaComments, FaTags, FaInbox, FaStore, FaCamera, FaShieldAlt, FaCar, FaBell } from 'react-icons/fa';
+import {
+    FaSignOutAlt, FaUser, FaHeart, FaList, FaChevronDown, FaThLarge,
+    FaComments, FaStore, FaCamera, FaShieldAlt, FaCar, FaBell, FaCalculator,
+} from 'react-icons/fa';
 import { BrandWordmark } from './brand/BrandMark';
 
 const LINKS = [
-    { to: '/cars', label: 'Browse Cars', route: true },
-    { to: '/3d-marketplace', label: '3D Marketplace', route: true },
+    { to: '/cars', label: 'Browse 3D Cars', route: true },
     { to: '/verify-chassis', label: 'Verify Chassis', route: true },
-    { to: '/#deal-score', label: 'Deal Score' },
-    { to: '/#dealers', label: 'For dealers' },
+    { to: '/valuation', label: 'Car Valuation', route: true },
+    { to: '/#dealers', label: 'For Dealers' },
 ];
 
 function Navbar() {
@@ -46,19 +48,31 @@ function Navbar() {
         navigate('/');
     };
 
-    const accountLinks = user?.user_type === 'buyer'
-        ? [['/cars', 'Marketplace', FaCar], ['/3d-marketplace', '3D Marketplace', FaCamera], ['/buyer/saved-cars', 'Saved cars', FaHeart],
-           ['/buyer/alerts', 'Saved alerts', FaBell], ['/buyer/enquiries', 'Enquiries & quotes', FaComments], ['/buyer/profile', 'Profile', FaUser]]
-        : user?.user_type === 'seller'
-            ? [['/cars', 'Marketplace', FaCar], ['/capture', '3D Capture Studio', FaCamera], ['/my-listings', 'My listings', FaList],
-               ['/buyer/saved-cars', 'Saved cars', FaHeart], ['/buyer/alerts', 'Saved alerts', FaBell],
-               ['/buyer/enquiries', 'Enquiries & quotes', FaComments], ['/buyer/profile', 'Profile', FaUser]]
-            : user?.user_type === 'dealer'
-                ? [['/dealer/dashboard', 'Dealer dashboard', FaThLarge], ['/capture', '3D Capture Studio', FaCamera], ['/dealer/offers', 'Offers', FaTags],
-                   ['/dealer/leads', 'Leads', FaInbox], ['/dealer/profile', 'Dealership', FaStore]]
-                : user?.user_type === 'admin'
-                    ? [['/admin/dashboard', 'Admin console', FaShieldAlt], ['/admin/dealers', 'Dealerships', FaStore], ['/admin/moderation', 'Disputes & reports', FaList], ['/admin/audit', 'Audit log', FaThLarge]]
-                    : [['/cars', 'Marketplace', FaCar], ['/capture', '3D Capture Studio', FaCamera], ['/buyer/profile', 'Profile', FaUser]];
+    const accountLinks = user?.user_type === 'dealer'
+        ? [
+            ['/dealer/dashboard', 'Dealer dashboard', FaThLarge],
+            ['/capture', '3D Capture Studio', FaCamera],
+            ['/my-listings', '3D Listings', FaCar],
+            ['/dealer/messages', 'Messages & Deals', FaComments],
+            ['/dealer/profile', 'Dealership', FaStore],
+        ]
+        : user?.user_type === 'admin'
+            ? [
+                ['/admin/dashboard', 'Admin console', FaShieldAlt],
+                ['/admin/dealers', 'Dealerships', FaStore],
+                ['/admin/moderation', 'Disputes & reports', FaList],
+                ['/admin/audit', 'Audit log', FaThLarge],
+            ]
+            : [
+                ['/cars', '3D Marketplace', FaCar],
+                ['/capture', '3D Capture Studio', FaCamera],
+                ['/my-listings', 'My 3D Listings', FaList],
+                ['/buyer/saved-cars', 'Saved 3D Cars', FaHeart],
+                ['/buyer/alerts', 'Saved Alerts', FaBell],
+                ['/buyer/messages', 'Messages & Deals', FaComments],
+                ['/valuation', 'Car Valuation', FaCalculator],
+                ['/buyer/profile', 'Profile & Security', FaUser],
+            ];
 
     const renderLink = ({ to, label, route }) => (route
         ? <NavLink key={to} to={to} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>{label}</NavLink>

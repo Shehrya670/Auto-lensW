@@ -255,9 +255,11 @@ vehicleDocsRouter.get(
     }
 );
 
-// ── Public Verification Certificate JSON & Printable PDF/QR (FR-DOC-08) ───────
+// ── Gated Verification Certificate JSON & Printable PDF/QR (v2.0 Auth Rule) ───
+// Note: attach authMiddleware per-route (NOT router.use) so public /api/showroom/:slug/og is never shadowed.
 showroomCertRouter.get(
     '/:slug/certificate',
+    authMiddleware,
     [param('slug').isString().trim().matches(/^[a-z0-9-]+$/)],
     validate,
     async (req, res) => {
@@ -269,6 +271,7 @@ showroomCertRouter.get(
 
 showroomCertRouter.get(
     '/:slug/certificate.pdf',
+    authMiddleware,
     [param('slug').isString().trim().matches(/^[a-z0-9-]+$/)],
     validate,
     async (req, res) => {

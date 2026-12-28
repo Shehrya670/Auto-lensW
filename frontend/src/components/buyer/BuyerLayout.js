@@ -3,11 +3,11 @@ import { FaCar, FaHeart, FaComments, FaUser, FaBell } from 'react-icons/fa';
 import AccountLayout from '../account/AccountLayout';
 
 const LINKS = [
-    ['/cars', 'Marketplace', FaCar],
-    ['/buyer/saved-cars', 'Saved cars', FaHeart],
-    ['/buyer/alerts', 'Saved alerts', FaBell],
-    ['/buyer/enquiries', 'Enquiries', FaComments],
-    ['/buyer/profile', 'Profile', FaUser],
+    ['/cars', '3D Marketplace', FaCar],
+    ['/buyer/saved-cars', 'Saved 3D Cars', FaHeart],
+    ['/buyer/alerts', 'Saved Alerts', FaBell],
+    ['/buyer/messages', 'Messages & Deals', FaComments],
+    ['/buyer/profile', 'Profile & Security', FaUser],
 ];
 
 function BuyerLayout(props) {

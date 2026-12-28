@@ -10,28 +10,28 @@ jest.mock('../../context/AuthContext', () => ({
 
 afterEach(() => { mockUser = null; });
 
-test('shows the AutoLens brand, main links and auth buttons when logged out', () => {
+test('shows the AutoLens v2.0 brand, main links and auth buttons when logged out', () => {
   render(<MemoryRouter><Navbar /></MemoryRouter>);
 
   const nav = screen.getByRole('navigation', { name: 'Main' });
   expect(within(nav).getByLabelText('AutoLens home')).toHaveTextContent('AutoLens');
-  const browse = nav.querySelector(".nav-menu a.nav-link[href='/cars']");
-  expect(browse).toHaveTextContent('Browse Cars');
-  expect(nav.querySelector(".nav-menu a.nav-link[href='/3d-marketplace']")).toHaveTextContent('3D Marketplace');
+  expect(nav.querySelector(".nav-menu a.nav-link[href='/cars']")).toHaveTextContent('Browse 3D Cars');
   expect(nav.querySelector(".nav-menu a.nav-link[href='/verify-chassis']")).toHaveTextContent('Verify Chassis');
-  expect(nav.querySelector(".nav-menu a[href='/#deal-score']")).toBeInTheDocument();
+  expect(nav.querySelector(".nav-menu a.nav-link[href='/valuation']")).toHaveTextContent('Car Valuation');
+  expect(nav.querySelector(".nav-menu a[href='/#dealers']")).toBeInTheDocument();
   expect(nav.querySelector('.nav-auth')).toHaveTextContent(/Login/);
   expect(nav.querySelector('.nav-auth')).toHaveTextContent(/Sign Up/);
 });
 
-test('shows the user menu with logout when a user is present', () => {
-  mockUser = { name: 'Alice Khan' };
+test('shows the user menu with Messages & Deals and logout when signed in', () => {
+  mockUser = { name: 'Alice Khan', user_type: 'buyer' };
   const { container } = render(<MemoryRouter><Navbar /></MemoryRouter>);
 
   const dropdown = container.querySelector('.user-dropdown');
   expect(dropdown.className).not.toContain('show');
   fireEvent.click(within(container.querySelector('.nav-auth')).getByText('Alice'));
   expect(dropdown.className).toContain('show');
+  expect(within(dropdown).getByText(/Messages & Deals/i)).toBeInTheDocument();
   expect(within(dropdown).getByText(/Logout/)).toBeInTheDocument();
 });
 

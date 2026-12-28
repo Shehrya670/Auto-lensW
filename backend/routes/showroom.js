@@ -9,8 +9,11 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { param, query, body } = require('express-validator');
+const { authMiddleware } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const service = require('../services/showroomService');
+const { answerListingQuestion } = require('../services/aiConciergeService');
+const pool = require('../db');
 
 const router = express.Router();
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -26,12 +29,19 @@ const telemetryLimiter = rateLimit({
 
 router.get(
     '/',
+    authMiddleware,
     [
         query('q').optional({ values: 'falsy' }).trim().isLength({ max: 80 }),
         query('city').optional({ values: 'falsy' }).trim().isLength({ max: 60 }),
         query('make').optional({ values: 'falsy' }).trim().isLength({ max: 60 }),
         query('body_type').optional({ values: 'falsy' }).isIn(BODY_TYPES),
         query('verified_only').optional({ values: 'falsy' }).isBoolean().toBoolean(),
+        query('open_to_exchange').optional({ values: 'falsy' }).isBoolean().toBoolean(),
+        query('is_fixed_price').optional({ values: 'falsy' }).isBoolean().toBoolean(),
+        query('has_interior').optional({ values: 'falsy' }).isBoolean().toBoolean(),
+        query('has_3d').optional({ values: 'falsy' }).isBoolean().toBoolean(),
+        query('has_inspection').optional({ values: 'falsy' }).isBoolean().toBoolean(),
+        query('has_warranty').optional({ values: 'falsy' }).isBoolean().toBoolean(),
         query('min_price').optional({ values: 'falsy' }).isInt({ min: 0 }).toInt(),
         query('max_price').optional({ values: 'falsy' }).isInt({ min: 1 }).toInt(),
         query('min_year').optional({ values: 'falsy' }).isInt({ min: 1980, max: 2100 }).toInt(),
@@ -64,6 +74,7 @@ router.get(
 
 router.get(
     '/:slug',
+    authMiddleware,
     [param('slug').trim().toLowerCase().matches(SLUG_RE).withMessage('Invalid showroom slug')],
     validate,
     async (req, res) => {
@@ -77,6 +88,7 @@ router.get(
 
 router.post(
     '/:slug/telemetry',
+    authMiddleware,
     telemetryLimiter,
     [
         param('slug').trim().toLowerCase().matches(SLUG_RE).withMessage('Invalid showroom slug'),
@@ -93,6 +105,32 @@ router.post(
             return res.status(404).json({ success: false, error: '3D showroom not found' });
         }
         return res.status(202).json({ success: true });
+    }
+);
+
+router.post(
+    '/:slug/ask',
+    authMiddleware,
+    telemetryLimiter,
+    [
+        param('slug').trim().toLowerCase().matches(SLUG_RE).withMessage('Invalid showroom slug'),
+        body('question').isString().trim().isLength({ min: 2, max: 300 }).withMessage('Question is required'),
+        body('language').optional().isIn(['en', 'ur']),
+    ],
+    validate,
+    async (req, res) => {
+        const detail = await service.getShowroomDetail(req.valid.slug);
+        if (!detail) return res.status(404).json({ success: false, error: '3D showroom not found' });
+        const taxRes = await pool.query('SELECT * FROM provincial_tax_schedules WHERE is_active = true').catch(() => ({ rows: [] }));
+        const reply = answerListingQuestion({
+            vehicle: detail.vehicle,
+            defects: detail.condition?.defects || [],
+            hotspots: detail.hotspots?.all || [],
+            question: req.valid.question,
+            language: req.valid.language || 'en',
+            taxSlabs: taxRes.rows || [],
+        });
+        return res.json({ success: true, ...reply });
     }
 );
 

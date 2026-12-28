@@ -3,6 +3,7 @@ import api from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../Toast';
 import BuyerLayout from './BuyerLayout';
+import AccountSecurityPanel from './AccountSecurityPanel';
 import { formatLakh } from '../../lib/format';
 
 const PHONE_RE = /^\+?[0-9][0-9 -]{6,18}$/;
@@ -24,8 +25,8 @@ function BuyerProfile() {
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
-        api.get('/catalog/brands').then((r) => setBrands(r.data.brands || [])).catch(() => {});
-        api.get('/catalog/cities').then((r) => setCities(r.data.cities || [])).catch(() => {});
+        api.get('/taxonomy/brands').then((r) => setBrands(r.data.brands || [])).catch(() => {});
+        api.get('/taxonomy/cities').then((r) => setCities(r.data.cities || [])).catch(() => {});
     }, []);
 
     const set = (key, value) => {
@@ -135,6 +136,7 @@ function BuyerProfile() {
                     <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
                 </div>
             </form>
+            <AccountSecurityPanel />
         </BuyerLayout>
     );
 }

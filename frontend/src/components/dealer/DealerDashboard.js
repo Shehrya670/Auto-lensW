@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaArrowRight } from 'react-icons/fa';
+import { FaArrowRight, FaCamera } from 'react-icons/fa';
 import api from '../../api';
 import DealerLayout from './DealerLayout';
-import { formatDate } from '../buyer/enquiryStatus';
+import { formatPKR } from '../../lib/format';
 
 function DealerDashboard() {
     const [stats, setStats] = useState(null);
-    const [leads, setLeads] = useState(null);
+    const [offers, setOffers] = useState(null);
     const [notes, setNotes] = useState(null);
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         let alive = true;
         api.get('/dealer/stats').then((r) => alive && setStats(r.data.stats)).catch(() => alive && setFailed(true));
-        api.get('/dealer/leads', { params: { status: 'new' } }).then((r) => alive && setLeads(r.data.leads)).catch(() => alive && setLeads([]));
+        api.get('/offers/mine').then((r) => alive && setOffers((r.data.offers || []).filter((o) => o.my_role === 'seller' && o.status === 'pending'))).catch(() => alive && setOffers([]));
         api.get('/notifications').then((r) => alive && setNotes(r.data)).catch(() => alive && setNotes({ notifications: [], unread: 0 }));
         return () => { alive = false; };
     }, []);
@@ -26,19 +26,21 @@ function DealerDashboard() {
         } catch { /* leave as is */ }
     };
 
-    const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
     const tiles = stats ? [
-        [stats.active_offers, 'Live offers', '/dealer/offers', stats.draft_offers ? `${stats.draft_offers} draft${stats.draft_offers === 1 ? '' : 's'}` : null],
-        [stats.units_in_stock, 'Cars in stock', '/dealer/inventory', `${stats.inventory_lines} inventory line${stats.inventory_lines === 1 ? '' : 's'}`],
-        [stats.pending_enquiries, 'New enquiries', '/dealer/leads', `${stats.total_enquiries} total`],
-        [pct(stats.response_rate), 'Response rate', '/dealer/leads', null],
-        [stats.offer_views.toLocaleString('en-US'), 'Offer views', '/dealer/analytics', null],
-        [pct(stats.lead_conversion), 'Lead conversion', '/dealer/analytics', 'enquiries marked as sold'],
+        [stats.active_listings, 'Live 3D cars', '/my-listings', stats.draft_listings ? `${stats.draft_listings} draft${stats.draft_listings === 1 ? '' : 's'}` : null],
+        [stats.sold_listings, 'Sold units', '/my-listings', null],
+        [stats.pending_offers, 'Pending offers', '/dealer/messages?tab=offers', null],
+        [stats.pending_bookings, 'Visit requests', '/dealer/messages?tab=bookings', null],
+        [(stats.total_views || 0).toLocaleString('en-US'), '3D views', '/dealer/analytics', null],
+        [stats.whatsapp_leads || 0, 'WhatsApp leads', '/dealer/analytics', stats.aging_30d ? `${stats.aging_30d} aging >30d` : null],
     ] : [];
 
     return (
-        <DealerLayout title="Dealer overview" subtitle="Your offers, stock and buyer enquiries at a glance."
-            actions={<Link to="/dealer/offers?new=1" className="btn btn-primary">New offer</Link>}>
+        <DealerLayout
+            title="Dealer overview"
+            subtitle="Your 3D showroom stock, buyer offers, test drives, and leads at a glance."
+            actions={<Link to="/capture" className="btn btn-primary"><FaCamera aria-hidden="true" /> New 3D Scan</Link>}
+        >
             {failed && <div className="alert alert-error" role="alert">Your dashboard couldn’t be loaded. Refresh the page to try again.</div>}
 
             <div className="stat-tiles six">
@@ -51,29 +53,29 @@ function DealerDashboard() {
                 )) : Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton" style={{ height: 92 }} />)}
             </div>
 
-            {stats?.expiring_soon > 0 && (
+            {stats?.aging_30d > 0 && (
                 <div className="notice" role="status">
-                    <strong>{stats.expiring_soon} offer{stats.expiring_soon === 1 ? '' : 's'} expire within 3 days.</strong>{' '}
-                    <Link to="/dealer/offers">Review offers</Link> so buyers keep seeing your prices.
+                    <strong>{stats.aging_30d} live listing{stats.aging_30d === 1 ? '' : 's'} have been on market for 30+ days.</strong>{' '}
+                    <Link to="/dealer/analytics">Review aging alerts</Link> to adjust pricing or refresh media.
                 </div>
             )}
 
             <div className="dash-columns">
                 <section className="dash-section">
                     <div className="dash-section-head">
-                        <h2>New enquiries</h2>
-                        <Link to="/dealer/leads" className="see-all-link">All leads <FaArrowRight aria-hidden="true" /></Link>
+                        <h2>Pending buyer offers</h2>
+                        <Link to="/dealer/messages?tab=offers" className="see-all-link">Deal desk <FaArrowRight aria-hidden="true" /></Link>
                     </div>
-                    {leads === null ? <div className="skeleton" style={{ height: 160 }} />
-                        : leads.length === 0 ? (
-                            <div className="empty-state compact"><h3>You’re all caught up</h3><p>New buyer enquiries will appear here.</p></div>
+                    {offers === null ? <div className="skeleton" style={{ height: 160 }} />
+                        : offers.length === 0 ? (
+                            <div className="empty-state compact"><h3>You’re all caught up</h3><p>New structured buyer offers will appear here.</p></div>
                         ) : (
                             <ul className="simple-list">
-                                {leads.slice(0, 5).map((l) => (
-                                    <li key={l.id}>
-                                        <Link to={`/dealer/leads?focus=${l.id}`}>
-                                            <strong>{l.car.brand} {l.car.model} {l.car.variant_name}</strong>
-                                            <span>{l.buyer.name} · {formatDate(l.created_at)}</span>
+                                {offers.slice(0, 5).map((o) => (
+                                    <li key={o.id}>
+                                        <Link to="/dealer/messages?tab=offers">
+                                            <strong>{o.vehicle_title}</strong>
+                                            <span>{o.buyer_name} · {formatPKR(o.offered_price)}</span>
                                         </Link>
                                     </li>
                                 ))}
@@ -88,13 +90,13 @@ function DealerDashboard() {
                     </div>
                     {notes === null ? <div className="skeleton" style={{ height: 160 }} />
                         : notes.notifications.length === 0 ? (
-                            <div className="empty-state compact"><h3>No notifications</h3><p>We’ll let you know about enquiries and verification updates.</p></div>
+                            <div className="empty-state compact"><h3>No notifications</h3><p>We’ll let you know about offers, bookings, and verification updates.</p></div>
                         ) : (
                             <ul className="simple-list">
                                 {notes.notifications.slice(0, 6).map((n) => (
                                     <li key={n.id} className={n.read_at ? '' : 'unread'}>
                                         <div><strong>{n.title}</strong><span>{n.message}</span></div>
-                                        <time dateTime={n.created_at}>{formatDate(n.created_at)}</time>
+                                        <time dateTime={n.created_at}>{String(n.created_at || '').slice(0, 10)}</time>
                                     </li>
                                 ))}
                             </ul>

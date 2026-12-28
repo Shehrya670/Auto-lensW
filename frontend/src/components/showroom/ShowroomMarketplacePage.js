@@ -1,18 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaBalanceScale, FaBell, FaCheckCircle, FaShieldAlt, FaTimes } from 'react-icons/fa';
+import {
+    FaBalanceScale, FaBell, FaCalculator, FaCheckCircle, FaCube, FaHeart,
+    FaRegHeart, FaShieldAlt, FaTimes,
+} from 'react-icons/fa';
 import api from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useSavedCars } from '../../context/SavedCarsContext';
 import { formatPKR } from '../../lib/format';
 
 /**
- * 3D-Only Verified Consumer Marketplace (/3d-marketplace)
- * Covers Module G: FR-MKT-01, FR-MKT-02, FR-MKT-03, FR-MKT-06 & UC-11, UC-17.
- * Strictly displays published 3D/360° showrooms with Auction Grade, Seller Type,
- * Verification filters, Save This Search modal, and 3-Car Side-by-Side Comparison Drawer.
+ * Unified Verified 3D Consumer Marketplace (/cars)
+ * Displays exclusively published 3D/360° vehicles with v2.0 filters,
+ * Price Drop indicators, Save Heart shortlist, Saved Search alerts,
+ * and 3-car side-by-side comparison drawer.
  */
 function ShowroomMarketplacePage() {
     const { user } = useAuth();
+    const { ids: savedIds, toggle: toggleSaved } = useSavedCars();
     const [vehicles, setVehicles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [filters, setFilters] = useState({
@@ -21,9 +26,15 @@ function ShowroomMarketplacePage() {
         make: '',
         min_grade: '',
         seller_type: '',
-        verified_only: false,
         max_price: '',
         sort: 'newest',
+        verified_only: false,
+        open_to_exchange: false,
+        is_fixed_price: false,
+        has_interior: false,
+        has_3d: false,
+        has_inspection: false,
+        has_warranty: false,
     });
     const [compareList, setCompareList] = useState([]);
     const [compareOpen, setCompareOpen] = useState(false);
@@ -37,9 +48,7 @@ function ShowroomMarketplacePage() {
             if (v !== '' && v !== false) params[k] = v;
         });
         api.get('/showroom', { params })
-            .then((res) => {
-                if (alive) setVehicles(res.data?.vehicles || []);
-            })
+            .then((res) => { if (alive) setVehicles(res.data?.vehicles || []); })
             .catch(() => { if (alive) setVehicles([]); })
             .finally(() => { if (alive) setLoading(false); });
         return () => { alive = false; };
@@ -67,19 +76,29 @@ function ShowroomMarketplacePage() {
         }
     };
 
+    const handleHeart = async (carId) => {
+        try {
+            await toggleSaved(carId);
+        } catch (err) {
+            setSaveMessage(err.response?.data?.error || 'Could not update saved shortlist.');
+        }
+    };
+
     return (
         <div className="capture-page">
             <div className="capture-header">
                 <div>
-                    <span className="eyebrow"><FaShieldAlt aria-hidden="true" /> Module G • 3D-Only Verified Feed</span>
+                    <span className="eyebrow"><FaShieldAlt aria-hidden="true" /> Used &amp; JDM 3D Verified Marketplace</span>
                     <h1>Verified 3D Vehicle Marketplace</h1>
                     <p className="capture-subtitle">
-                        Every listing below includes an interactive 360° digital twin. Filter by verified JDM auction grade, city, budget, and seller type.
+                        Every car includes an interactive 360° digital twin. Filter by JDM grade, exchange eligibility, inspection, warranty, and true free-orbit 3D.
                     </p>
                 </div>
-                <div className="capture-controls-row">
+                <div className="capture-controls-row" style={{ flexWrap: 'wrap' }}>
+                    <Link to="/valuation" className="btn btn-outline btn-sm"><FaCalculator aria-hidden="true" /> Value My Car</Link>
+                    <Link to="/verify-chassis" className="btn btn-outline btn-sm"><FaShieldAlt aria-hidden="true" /> Verify Chassis</Link>
                     <button type="button" className="btn btn-outline btn-sm" onClick={handleSaveSearch}>
-                        <FaBell aria-hidden="true" /> Save This Search
+                        <FaBell aria-hidden="true" /> Save Search
                     </button>
                     {compareList.length > 0 && (
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => setCompareOpen((v) => !v)}>
@@ -92,9 +111,6 @@ function ShowroomMarketplacePage() {
             {saveMessage && (
                 <div className="alert alert-info" role="status" style={{ marginBottom: '1rem' }}>
                     {saveMessage}
-                    {!user && (
-                        <> <Link to="/login?redirect=%2F3d-marketplace" style={{ fontWeight: 700, textDecoration: 'underline' }}>Sign in</Link></>
-                    )}
                 </div>
             )}
 
@@ -125,7 +141,7 @@ function ShowroomMarketplacePage() {
                     <label className="field">
                         <span>Seller Type</span>
                         <select value={filters.seller_type} onChange={(e) => setFilters({ ...filters, seller_type: e.target.value })}>
-                            <option value="">Dealers & Individuals</option>
+                            <option value="">Dealers &amp; Individuals</option>
                             <option value="dealer">Verified Dealerships</option>
                             <option value="individual">Individual Sellers (C2C)</option>
                         </select>
@@ -144,14 +160,27 @@ function ShowroomMarketplacePage() {
                         </select>
                     </label>
                 </div>
-                <label className="capture-checkbox" style={{ marginTop: '0.85rem', marginBottom: 0 }}>
-                    <input
-                        type="checkbox"
-                        checked={filters.verified_only}
-                        onChange={(e) => setFilters({ ...filters, verified_only: e.target.checked })}
-                    />
-                    <span><FaCheckCircle aria-hidden="true" /> Show AutoLens Verified listings only</span>
-                </label>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginTop: '0.85rem' }}>
+                    {[
+                        ['verified_only', <><FaCheckCircle aria-hidden="true" /> Verified Only</>],
+                        ['has_3d', <><FaCube aria-hidden="true" /> Free-Orbit 3D</>],
+                        ['has_interior', 'Interior 360°'],
+                        ['open_to_exchange', 'Open to Exchange'],
+                        ['is_fixed_price', 'No-Haggle Fixed'],
+                        ['has_inspection', '200-Pt Inspected'],
+                        ['has_warranty', 'Warranty Included'],
+                    ].map(([key, label]) => (
+                        <label key={key} className="capture-checkbox" style={{ marginBottom: 0 }}>
+                            <input
+                                type="checkbox"
+                                checked={filters[key]}
+                                onChange={(e) => setFilters({ ...filters, [key]: e.target.checked })}
+                            />
+                            <span>{label}</span>
+                        </label>
+                    ))}
+                </div>
             </div>
 
             {compareOpen && compareList.length > 0 && (
@@ -164,16 +193,14 @@ function ShowroomMarketplacePage() {
                     </div>
                     <table className="data-table">
                         <thead>
-                            <tr>
-                                <th>Spec</th>
-                                {compareList.map((c) => <th key={c.id}>{c.title}</th>)}
-                            </tr>
+                            <tr><th>Spec</th>{compareList.map((c) => <th key={c.id}>{c.title}</th>)}</tr>
                         </thead>
                         <tbody>
                             <tr><td>Price</td>{compareList.map((c) => <td key={c.id}>{formatPKR(c.asking_price)}</td>)}</tr>
                             <tr><td>City</td>{compareList.map((c) => <td key={c.id}>{c.city}</td>)}</tr>
-                            <tr><td>Mileage</td>{compareList.map((c) => <td key={c.id}>{c.mileage_km != null ? `${c.mileage_km.toLocaleString('en-US')} km` : '—'}</td>)}</tr>
+                            <tr><td>Mileage</td>{compareList.map((c) => <td key={c.id}>{c.mileage_km != null ? `${Number(c.mileage_km).toLocaleString('en-US')} km` : '—'}</td>)}</tr>
                             <tr><td>Auction Grade</td>{compareList.map((c) => <td key={c.id}>{c.auction_grade || 'PKDM / N/A'}</td>)}</tr>
+                            <tr><td>Inspection</td>{compareList.map((c) => <td key={c.id}>{c.inspection_score ? `${c.inspection_score}/10` : '—'}</td>)}</tr>
                             <tr><td>Verification</td>{compareList.map((c) => <td key={c.id}>{c.verification_status}</td>)}</tr>
                         </tbody>
                     </table>
@@ -185,39 +212,55 @@ function ShowroomMarketplacePage() {
             ) : vehicles.length === 0 ? (
                 <div className="empty-state compact">
                     <h3>No verified 3D listings match these filters</h3>
-                    <p>Try widening your budget or save this search to get alerted when a match arrives.</p>
+                    <p>Try widening your filters or save this search to get alerted when a match arrives.</p>
                 </div>
             ) : (
                 <div className="similar-grid">
                     {vehicles.map((car) => {
                         const inCompare = compareList.some((c) => c.id === car.id);
+                        const isSaved = savedIds.has(Number(car.id));
                         return (
                             <article key={car.id} className="similar-card">
                                 <Link to={`/car/${car.slug}?src=marketplace`}>
                                     <div className="similar-thumb">
                                         {car.hero_image && <img src={car.hero_image} alt={car.title} />}
-                                        <span className="spinner-pill">360°</span>
+                                        <span className="spinner-pill">{car.has_3d ? '3D + 360°' : '360°'}</span>
                                     </div>
                                 </Link>
                                 <div className="similar-body">
                                     <div className="showroom-badges" style={{ marginBottom: '0.35rem' }}>
                                         {car.verification_status === 'verified' && <span className="badge badge-pistachio">Verified</span>}
                                         {car.auction_grade && <span className="badge badge-forest">Grade {car.auction_grade}</span>}
+                                        {Number(car.price_drop_pct) > 0 && <span className="badge badge-danger">-{Number(car.price_drop_pct)}% PRICE DROP</span>}
+                                        {car.open_to_exchange && <span className="badge badge-tint">Exchange</span>}
+                                        {car.is_fixed_price && <span className="badge badge-tint">Fixed</span>}
+                                        {car.warranty_badge && <span className="badge badge-pistachio">Warranty</span>}
                                     </div>
                                     <Link to={`/car/${car.slug}?src=marketplace`}><h4>{car.title}</h4></Link>
                                     <div className="similar-price">{formatPKR(car.asking_price)}</div>
                                     <div className="similar-meta">
-                                        {car.city}{car.mileage_km != null ? ` · ${car.mileage_km.toLocaleString('en-US')} km` : ''}
+                                        {car.city}{car.mileage_km != null ? ` · ${Number(car.mileage_km).toLocaleString('en-US')} km` : ''}
+                                        {car.inspection_score ? ` · ${car.inspection_score}/10` : ''}
                                     </div>
-                                    <button
-                                        type="button"
-                                        className={`btn btn-sm ${inCompare ? 'btn-primary' : 'btn-outline'}`}
-                                        style={{ marginTop: '0.6rem', width: '100%' }}
-                                        onClick={() => toggleCompare(car)}
-                                        disabled={!inCompare && compareList.length >= 3}
-                                    >
-                                        {inCompare ? 'Selected for Compare' : 'Compare'}
-                                    </button>
+                                    <div style={{ display: 'flex', gap: '0.45rem', marginTop: '0.6rem' }}>
+                                        <button
+                                            type="button"
+                                            className={`btn btn-sm ${inCompare ? 'btn-primary' : 'btn-outline'}`}
+                                            style={{ flex: 1 }}
+                                            onClick={() => toggleCompare(car)}
+                                            disabled={!inCompare && compareList.length >= 3}
+                                        >
+                                            {inCompare ? 'Selected' : 'Compare'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={`btn btn-sm ${isSaved ? 'btn-primary' : 'btn-outline'}`}
+                                            aria-label={isSaved ? `Remove ${car.title} from saved cars` : `Save ${car.title}`}
+                                            onClick={() => handleHeart(car.id)}
+                                        >
+                                            {isSaved ? <FaHeart aria-hidden="true" /> : <FaRegHeart aria-hidden="true" />}
+                                        </button>
+                                    </div>
                                 </div>
                             </article>
                         );

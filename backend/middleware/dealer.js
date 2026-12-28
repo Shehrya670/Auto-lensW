@@ -21,7 +21,7 @@ async function loadDealer(req, res, next) {
 /** Blocks write actions for suspended dealerships. */
 function requireActiveDealer(req, res, next) {
     if (req.dealer.verification_status === 'suspended') {
-        return res.status(403).json({ success: false, code: 'DEALER_SUSPENDED', error: 'Your dealership is suspended. Contact DriveDeal support.' });
+        return res.status(403).json({ success: false, code: 'DEALER_SUSPENDED', error: 'Your dealership is suspended. Contact AutoLens support.' });
     }
     return next();
 }

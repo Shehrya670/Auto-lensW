@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
     FaWhatsapp, FaPhoneAlt, FaShareAlt, FaShieldAlt,
     FaMapMarkerAlt, FaTachometerAlt, FaCog, FaGasPump, FaCalendarAlt,
     FaStar, FaCar, FaEye, FaStore, FaUser, FaInfoCircle,
+    FaHandshake, FaCalendarCheck, FaComments, FaHeart, FaRegHeart, FaExchangeAlt, FaLock,
 } from 'react-icons/fa';
 import api from '../../api';
+import { useAuth } from '../../context/AuthContext';
+import { useSavedCars } from '../../context/SavedCarsContext';
 import { formatPKR, formatLakh } from '../../lib/format';
 import Dual3DStage from './Dual3DStage';
 import InteriorPanorama from './InteriorPanorama';
@@ -14,6 +17,12 @@ import ConditionMapPanel from './ConditionMapPanel';
 import VoiceoverPlayer from './VoiceoverPlayer';
 import VerificationCertificateModal from './VerificationCertificateModal';
 import OnRoadCostEstimator from './OnRoadCostEstimator';
+import AntiScamBanner from './AntiScamBanner';
+import CarFinanceCalculator from './CarFinanceCalculator';
+import MakeOfferModal from './MakeOfferModal';
+import BookTestDriveModal from './BookTestDriveModal';
+import AiConciergeWidget from './AiConciergeWidget';
+import VehicleHistoryAndInspection from './VehicleHistoryAndInspection';
 
 const VERIFY_LABELS = {
     verified: { text: 'AutoLens Verified', cls: 'badge-pistachio' },
@@ -27,6 +36,9 @@ const SOURCES = new Set(['whatsapp', 'marketplace', 'storefront', 'embed', 'dire
 
 function ShowroomPlayer({ embedMode = false }) {
     const { slug } = useParams();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const { ids: savedIds, toggle: toggleSaved } = useSavedCars();
     const [searchParams] = useSearchParams();
     const rawSrc = (searchParams.get('src') || '').toLowerCase();
     const source = embedMode ? 'embed' : (SOURCES.has(rawSrc) ? rawSrc : 'direct');
@@ -42,6 +54,10 @@ function ShowroomPlayer({ embedMode = false }) {
     const [cameraYielded, setCameraYielded] = useState(false);
     const [shareOpen, setShareOpen] = useState(false);
     const [verifyOpen, setVerifyOpen] = useState(false);
+    const [offerOpen, setOfferOpen] = useState(false);
+    const [bookingOpen, setBookingOpen] = useState(false);
+    const [chatBusy, setChatBusy] = useState(false);
+    const [actionError, setActionError] = useState('');
     const enteredAtRef = useRef(Date.now());
 
     const sendTelemetry = (eventType, extra = {}) => {
@@ -142,6 +158,31 @@ function ShowroomPlayer({ embedMode = false }) {
 
     const { vehicle, availability, media, model_3d: model3d, hotspots, condition, voiceovers, seller, contact, share, similar } = data;
     const verifyMeta = VERIFY_LABELS[vehicle.verification_status] || VERIFY_LABELS.unverified;
+    const isSaved = savedIds.has(Number(vehicle.id));
+
+    const handleStartChat = async () => {
+        if (!user) { navigate(`/login?redirect=${encodeURIComponent(`/car/${slug}`)}`); return; }
+        setActionError('');
+        setChatBusy(true);
+        try {
+            const res = await api.post('/chat/threads', { vehicle_id: vehicle.id });
+            const threadId = res.data?.thread?.id;
+            navigate(threadId ? `/buyer/messages?tab=messages&thread=${threadId}` : '/buyer/messages');
+        } catch (err) {
+            setActionError(err.response?.data?.error || 'Could not start in-app chat.');
+        } finally {
+            setChatBusy(false);
+        }
+    };
+
+    const handleToggleSave = async () => {
+        try {
+            const outcome = await toggleSaved(vehicle.id);
+            if (outcome === 'login') navigate(`/login?redirect=${encodeURIComponent(`/car/${slug}`)}`);
+        } catch (err) {
+            setActionError(err.response?.data?.error || 'Could not update saved shortlist.');
+        }
+    };
 
     return (
         <div className={`showroom-page${embedMode ? ' embed' : ''}`}>
@@ -150,7 +191,7 @@ function ShowroomPlayer({ embedMode = false }) {
                     <nav className="breadcrumb" aria-label="Breadcrumb">
                         <Link to="/">Home</Link>
                         <span>/</span>
-                        <Link to="/3d-marketplace">3D Marketplace</Link>
+                        <Link to="/cars">3D Marketplace</Link>
                         <span>/</span>
                         <span>{vehicle.title}</span>
                     </nav>
@@ -178,6 +219,18 @@ function ShowroomPlayer({ embedMode = false }) {
                             {vehicle.auction_grade && (
                                 <span className="badge badge-forest">JDM Grade {vehicle.auction_grade}</span>
                             )}
+                            {vehicle.open_to_exchange && (
+                                <span className="badge badge-tint"><FaExchangeAlt aria-hidden="true" /> Open to Exchange</span>
+                            )}
+                            {vehicle.is_fixed_price && (
+                                <span className="badge badge-forest">No-Haggle Fixed Price</span>
+                            )}
+                            {vehicle.warranty_badge && (
+                                <span className="badge badge-pistachio">{vehicle.warranty_badge}</span>
+                            )}
+                            {vehicle.return_window_days > 0 && (
+                                <span className="badge badge-pistachio">{vehicle.return_window_days}-Day Return</span>
+                            )}
                             {vehicle.is_demo && <span className="badge badge-tint">DEMO Showroom</span>}
                             {!availability.is_available && (
                                 <span className="badge badge-danger">{availability.status.toUpperCase()}</span>
@@ -196,8 +249,21 @@ function ShowroomPlayer({ embedMode = false }) {
                     <div className="showroom-price-block">
                         <div className="showroom-price">{formatPKR(vehicle.asking_price)}</div>
                         <div className="showroom-price-lakh">{formatLakh(vehicle.asking_price)}</div>
+                        {!embedMode && (
+                            <button
+                                type="button"
+                                className={`btn btn-sm ${isSaved ? 'btn-primary' : 'btn-outline'}`}
+                                style={{ marginTop: '0.5rem' }}
+                                onClick={handleToggleSave}
+                            >
+                                {isSaved ? <><FaHeart aria-hidden="true" /> Saved</> : <><FaRegHeart aria-hidden="true" /> Save</>}
+                            </button>
+                        )}
                     </div>
                 </header>
+
+                {!embedMode && <AntiScamBanner compact />}
+                {actionError && <div className="alert alert-error" role="alert" style={{ marginTop: '0.65rem' }}>{actionError}</div>}
 
                 <div className="showroom-grid">
                     <section className="showroom-viewer-col" aria-label="Interactive 3D vehicle viewer">
@@ -321,6 +387,17 @@ function ShowroomPlayer({ embedMode = false }) {
                                 onSelectDefect={handleSelectDefect}
                             />
                         )}
+
+                        {vehicle.engine_audio_url && (
+                            <div className="showroom-card" style={{ marginTop: '1rem' }}>
+                                <h3 style={{ marginTop: 0 }}>Cold-Start Engine Audio</h3>
+                                <audio controls preload="metadata" src={vehicle.engine_audio_url} style={{ width: '100%' }}>
+                                    Your browser does not support audio playback.
+                                </audio>
+                            </div>
+                        )}
+
+                        {!embedMode && <VehicleHistoryAndInspection vehicle={vehicle} />}
                     </section>
 
                     <aside className="showroom-sidebar">
@@ -339,16 +416,49 @@ function ShowroomPlayer({ embedMode = false }) {
                             </p>
 
                             <div className="showroom-cta-stack">
+                                {!embedMode && availability.is_available && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary btn-full"
+                                            onClick={() => setOfferOpen(true)}
+                                            disabled={Boolean(vehicle.is_fixed_price)}
+                                            title={vehicle.is_fixed_price ? 'No-Haggle Fixed Price listing' : 'Submit a structured offer'}
+                                        >
+                                            <FaHandshake aria-hidden="true" /> {vehicle.is_fixed_price ? 'Fixed Price (No-Haggle)' : 'Make an Offer'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline btn-full"
+                                            onClick={() => setBookingOpen(true)}
+                                        >
+                                            <FaCalendarCheck aria-hidden="true" /> Book Test Drive / Inspection
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline btn-full"
+                                            onClick={handleStartChat}
+                                            disabled={chatBusy}
+                                        >
+                                            <FaComments aria-hidden="true" /> {chatBusy ? 'Opening Chat…' : 'In-App Chat'}
+                                        </button>
+                                    </>
+                                )}
+
                                 {availability.is_available && contact.can_whatsapp ? (
                                     <a
                                         href={contact.whatsapp_url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="btn btn-primary btn-full"
+                                        className="btn btn-outline btn-full"
                                         onClick={() => sendTelemetry('whatsapp_click')}
                                     >
                                         <FaWhatsapp aria-hidden="true" /> Chat on WhatsApp
                                     </a>
+                                ) : availability.is_available && contact.phone_hidden_by_privacy ? (
+                                    <div className="alert alert-info" style={{ margin: 0, fontSize: '0.84rem' }}>
+                                        <FaLock aria-hidden="true" /> Phone hidden by seller privacy mode — use In-App Chat above.
+                                    </div>
                                 ) : availability.is_available && contact.demo_contact_hidden ? (
                                     <div className="alert alert-info" style={{ margin: 0, fontSize: '0.84rem' }}>
                                         DEMO showroom — seller phone and WhatsApp are hidden for illustrative demo data.
@@ -395,11 +505,20 @@ function ShowroomPlayer({ embedMode = false }) {
                         </div>
 
                         {!embedMode && (
-                            <OnRoadCostEstimator
-                                askingPrice={vehicle.asking_price}
-                                engineCc={vehicle.engine_cc}
-                                defaultCity={vehicle.registration_city || vehicle.city}
-                            />
+                            <>
+                                <OnRoadCostEstimator
+                                    askingPrice={vehicle.asking_price}
+                                    engineCc={vehicle.engine_cc}
+                                    defaultCity={vehicle.registration_city || vehicle.city}
+                                />
+                                <CarFinanceCalculator
+                                    vehicleId={vehicle.id}
+                                    askingPrice={vehicle.asking_price}
+                                    fuelType={vehicle.fuel_type}
+                                    city={vehicle.city}
+                                />
+                                <AiConciergeWidget slug={vehicle.slug} />
+                            </>
                         )}
                     </aside>
                 </div>
@@ -435,6 +554,9 @@ function ShowroomPlayer({ embedMode = false }) {
                 fallbackVehicle={vehicle}
                 verifyLabel={verifyMeta.text}
             />
+
+            <MakeOfferModal open={offerOpen} onClose={() => setOfferOpen(false)} vehicle={vehicle} />
+            <BookTestDriveModal open={bookingOpen} onClose={() => setBookingOpen(false)} vehicle={vehicle} />
         </div>
     );
 }

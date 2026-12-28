@@ -48,6 +48,12 @@ async function listPublicShowrooms(filters = {}) {
     if (filters.make) add('LOWER(v.make) = LOWER(?)', filters.make);
     if (filters.body_type) add('v.body_type = ?', filters.body_type);
     if (filters.verified_only) where.push(`v.verification_status = 'verified'`);
+    if (filters.open_to_exchange) where.push(`v.open_to_exchange = true`);
+    if (filters.is_fixed_price) where.push(`v.is_fixed_price = true`);
+    if (filters.has_interior) where.push(`EXISTS (SELECT 1 FROM vehicle_interior_panoramas p WHERE p.vehicle_id = v.id)`);
+    if (filters.has_3d) where.push(`EXISTS (SELECT 1 FROM vehicle_3d_models m3 WHERE m3.vehicle_id = v.id AND m3.status = 'ready')`);
+    if (filters.has_inspection) where.push(`v.inspection_score IS NOT NULL`);
+    if (filters.has_warranty) where.push(`v.warranty_badge IS NOT NULL`);
     if (filters.min_price) add('v.asking_price >= ?', Number(filters.min_price));
     if (filters.max_price) add('v.asking_price <= ?', Number(filters.max_price));
     if (filters.min_year) add('v.model_year >= ?', Number(filters.min_year));
@@ -84,6 +90,8 @@ async function listPublicShowrooms(filters = {}) {
         `SELECT v.id, v.slug, v.title, v.make, v.model, v.variant_name, v.model_year,
                 v.body_type, v.city, v.asking_price, v.mileage_km, v.transmission, v.fuel_type,
                 v.exterior_color, v.engine_cc, v.auction_grade, v.status, v.verification_status,
+                v.phone_privacy, v.open_to_exchange, v.is_fixed_price, v.warranty_badge, v.return_window_days,
+                v.inspection_score, v.hybrid_soh_pct, v.published_at,
                 v.is_demo, v.view_count, v.created_at,
                 d.business_name AS dealer_name, d.slug AS dealer_slug,
                 d.verification_status AS dealer_verification_status, d.is_demo AS dealer_is_demo,
@@ -93,7 +101,9 @@ async function listPublicShowrooms(filters = {}) {
                  ORDER BY f.frame_index ASC LIMIT 1) AS hero_image,
                 (SELECT COUNT(*)::int FROM vehicle_spin_frames f WHERE f.vehicle_id = v.id) AS frame_count,
                 (SELECT COUNT(*)::int FROM vehicle_hotspots h WHERE h.vehicle_id = v.id) AS hotspot_count,
-                EXISTS (SELECT 1 FROM vehicle_interior_panoramas p WHERE p.vehicle_id = v.id) AS has_interior
+                EXISTS (SELECT 1 FROM vehicle_interior_panoramas p WHERE p.vehicle_id = v.id) AS has_interior,
+                EXISTS (SELECT 1 FROM vehicle_3d_models m3 WHERE m3.vehicle_id = v.id AND m3.status = 'ready') AS has_3d,
+                (SELECT ph.drop_pct FROM vehicle_price_history ph WHERE ph.vehicle_id = v.id AND ph.drop_pct > 0 ORDER BY ph.changed_at DESC LIMIT 1) AS price_drop_pct
          FROM vehicles_3d v
          JOIN users u ON u.id = v.owner_user_id
          LEFT JOIN dealers d ON d.id = v.dealer_id
