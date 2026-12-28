@@ -13,6 +13,20 @@ const SEVERITY_RANK = { minor: 1, moderate: 2, major: 3 };
 const CONDITION_DISCLAIMER =
     'AutoLens AI inspects visible exterior surfaces from captured imagery only and does not replace mechanical, structural frame, or underbody physical inspection.';
 
+/** Illustrative Pakistani denting/painting touch-up cost range in PKR (FR-CV-06). */
+function estimateDefectRepairCostPkr(defectType, severity = 'minor') {
+    const baseTable = {
+        scratch: { minor: [3500, 7000], moderate: [8000, 15000], major: [16000, 30000] },
+        scuff: { minor: [3000, 6500], moderate: [7000, 14000], major: [14000, 26000] },
+        dent: { minor: [5000, 12000], moderate: [12000, 28000], major: [28000, 65000] },
+        cracked_lens: { minor: [8000, 18000], moderate: [18000, 45000], major: [45000, 120000] },
+        panel_gap: { minor: [6000, 15000], moderate: [15000, 38000], major: [40000, 110000] },
+    };
+    const row = baseTable[defectType] || baseTable.scratch;
+    const [min_pkr, max_pkr] = row[severity] || row.minor;
+    return { min_pkr, max_pkr, currency: 'PKR', is_estimate: true };
+}
+
 function circularAngleDiff(a, b) {
     const diff = Math.abs(((Number(a) || 0) - (Number(b) || 0)) % 360);
     return Math.min(diff, 360 - diff);
@@ -261,6 +275,7 @@ async function runConditionAndTrimAnalysis(vehicleId, options = {}) {
 
 module.exports = {
     CONDITION_DISCLAIMER,
+    estimateDefectRepairCostPkr,
     deduplicateDefects,
     evaluateTrimClassification,
     runConditionAndTrimAnalysis,

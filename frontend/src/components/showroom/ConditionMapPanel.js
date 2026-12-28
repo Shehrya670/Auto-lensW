@@ -114,6 +114,12 @@ function ConditionMapPanel({
                                     </div>
                                 )}
 
+                                {d.repair_cost_estimate && (
+                                    <p className="defect-seller-note" style={{ color: '#4d6058' }}>
+                                        <strong>Illustrative Repair Estimate:</strong> PKR {Number(d.repair_cost_estimate.min_pkr).toLocaleString('en-US')} – {Number(d.repair_cost_estimate.max_pkr).toLocaleString('en-US')} (indicative PK workshop range)
+                                    </p>
+                                )}
+
                                 {d.seller_note && (
                                     <p className="defect-seller-note">
                                         <strong>Seller Note:</strong> {d.seller_note}

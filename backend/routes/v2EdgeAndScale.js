@@ -163,6 +163,35 @@ historyAndInspectionRouter.post(
     }
 );
 
+// ── 1b. Historical Chassis Photo Archive & Duplicate pHash Guard (FR-DOC-08 / FR-CAP-09) ──
+historyAndInspectionRouter.get('/:id/archive', [param('id').isInt({ min: 1 }).toInt()], validate, async (req, res) => {
+    const [jdmRes, dupRes] = await Promise.all([
+        pool.query('SELECT chassis_hash FROM jdm_auction_checks WHERE vehicle_id = $1 ORDER BY created_at DESC LIMIT 1', [req.valid.id]).catch(() => ({ rows: [] })),
+        pool.query(
+            `SELECT fp2.vehicle_id AS matched_vehicle_id, fp1.frame_index, fp1.phash_hex
+             FROM frame_phashes fp1
+             JOIN frame_phashes fp2 ON fp1.phash_hex = fp2.phash_hex AND fp2.vehicle_id <> fp1.vehicle_id
+             WHERE fp1.vehicle_id = $1
+             LIMIT 10`,
+            [req.valid.id]
+        ).catch(() => ({ rows: [] })),
+    ]);
+    const chassisHash = jdmRes.rows[0]?.chassis_hash || null;
+    const archiveRes = chassisHash
+        ? await pool.query(
+              'SELECT id, vehicle_id, snapshot_url, mileage_km, auction_grade, captured_at FROM chassis_photo_archive WHERE chassis_hash = $1 ORDER BY captured_at DESC LIMIT 20',
+              [chassisHash]
+          ).catch(() => ({ rows: [] }))
+        : { rows: [] };
+
+    return res.json({
+        success: true,
+        chassis_hash: chassisHash,
+        historical_snapshots: archiveRes.rows || [],
+        duplicate_frame_alerts: dupRes.rows || [],
+    });
+});
+
 // ── 2. Instant Car Valuation Estimator (/api/valuation/estimate) ─────────────
 const valuationRouter = express.Router();
 

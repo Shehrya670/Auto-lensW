@@ -23,6 +23,7 @@ const KEY_PROOF_SHOTS = [
     { key: 'engine_bay', label: 'Engine Bay', tip: 'Hood open showing radiator support & strut towers.' },
     { key: 'trunk_spare', label: 'Trunk & Spare Wheel Well', tip: 'Lift trunk mat to show clean spare well.' },
     { key: 'tire_tread', label: 'Tire Tread & Alloy Rim', tip: 'Close-up of tire grooves & rim face.' },
+    { key: 'underbody', label: 'Underbody / Rocker Sill Shot', tip: 'Check lower sills & frame rails for rust or flood marks.' },
     { key: 'flaw_macro', label: 'Flaw Macro Close-Up (Optional)', tip: 'Photograph any notable dent or scratch.' },
 ];
 
@@ -88,8 +89,12 @@ function CaptureWizard() {
     // Step 3: Interior 360°
     const [interiorPano, setInteriorPano] = useState(null);
 
-    // Step 4: Proof shots
+    // Step 4: Proof shots + cold-start engine audio + manual feature pins
     const [proofShots, setProofShots] = useState({});
+    const [engineAudio, setEngineAudio] = useState(null);
+    const [walkaroundVideo, setWalkaroundVideo] = useState(null);
+    const [manualPins, setManualPins] = useState([]);
+    const [pinDraft, setPinDraft] = useState({ title: '', category: 'feature', frame_index: 0 });
 
     // Step 5: Documents
     const [isLocalPkdm, setIsLocalPkdm] = useState(false);
@@ -347,6 +352,20 @@ function CaptureWizard() {
                 },
             });
         });
+        if (engineAudio) {
+            chunks.push({
+                asset_kind: 'engine_audio',
+                storage_url: engineAudio.data_url,
+                asset_meta: { duration_sec: engineAudio.duration_sec || 10, captured_at: engineAudio.captured_at },
+            });
+        }
+        if (walkaroundVideo) {
+            chunks.push({
+                asset_kind: 'walkaround_video',
+                storage_url: walkaroundVideo.data_url,
+                asset_meta: { label: walkaroundVideo.name, captured_at: walkaroundVideo.captured_at },
+            });
+        }
         Object.entries(documents).forEach(([docKey, doc]) => {
             if (!doc) return;
             if (isLocalPkdm && docKey === 'jdm_auction_sheet') return;
@@ -466,6 +485,20 @@ function CaptureWizard() {
                 studio_mode: meta.studio_mode,
                 plate_mode: meta.plate_mode,
             });
+
+            // Save any pre-Kaggle manual feature hotspots added by the seller (FR-CAP-12)
+            if (manualPins.length > 0 && vehicleId) {
+                for (const pin of manualPins) {
+                    await api.post(`/vehicles/${vehicleId}/hotspots`, {
+                        title: pin.title,
+                        category: pin.category || 'feature',
+                        view_mode: 'exterior',
+                        frame_index: Number(pin.frame_index || 0),
+                        x_pct: 50,
+                        y_pct: 50,
+                    }).catch(() => {});
+                }
+            }
 
             setCompletedResult(completeRes.data);
             await clearCaptureDraft();
@@ -846,6 +879,40 @@ function CaptureWizard() {
                                 );
                             })}
                         </div>
+
+                        <div className="cert-section-box" style={{ marginTop: '1rem' }}>
+                            <h3 style={{ marginTop: 0 }}>Cold-Start Engine Idle Audio &amp; 15s Walk-Around Video (Optional)</h3>
+                            <div className="capture-form-grid">
+                                <label className="field">
+                                    <span>Engine Idle Audio Clip (MP3/WAV/M4A)</span>
+                                    <input
+                                        type="file"
+                                        accept="audio/*"
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (!file) return;
+                                            const reader = new FileReader();
+                                            reader.onload = () => setEngineAudio({ name: file.name, data_url: String(reader.result || '').slice(0, 2000), duration_sec: 12, captured_at: new Date().toISOString() });
+                                            reader.readAsDataURL(file);
+                                        }}
+                                    />
+                                    {engineAudio && <span className="capture-hint">Attached: {engineAudio.name}</span>}
+                                </label>
+                                <label className="field">
+                                    <span>15s Walk-Around Video (3DGS Input Stub)</span>
+                                    <input
+                                        type="file"
+                                        accept="video/*"
+                                        onChange={(e) => {
+                                            const file = e.target.files?.[0];
+                                            if (!file) return;
+                                            setWalkaroundVideo({ name: file.name, data_url: `video-pending://${file.name}`, captured_at: new Date().toISOString() });
+                                        }}
+                                    />
+                                    {walkaroundVideo && <span className="capture-hint">Queued: {walkaroundVideo.name}</span>}
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 )}
 
@@ -922,6 +989,35 @@ function CaptureWizard() {
                                     </div>
                                 </div>
                             ))}
+                        </div>
+
+                        <div className="cert-section-box" style={{ marginTop: '1rem' }}>
+                            <h3 style={{ marginTop: 0 }}>Manual Feature Hotspots (Pre-Kaggle Mode)</h3>
+                            <p className="capture-hint">Tag key features so buyers can click straight to them in your 3D showroom.</p>
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                                <input placeholder="e.g., Sunroof, Cruise Control, Alloy Rims" value={pinDraft.title} onChange={(e) => setPinDraft({ ...pinDraft, title: e.target.value })} style={{ flex: 1, minWidth: 180 }} />
+                                <select value={pinDraft.frame_index} onChange={(e) => setPinDraft({ ...pinDraft, frame_index: Number(e.target.value) })}>
+                                    {TARGET_EXTERIOR_ANGLES.map((deg, idx) => <option key={deg} value={idx}>Angle {deg}°</option>)}
+                                </select>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline btn-sm"
+                                    onClick={() => {
+                                        if (!pinDraft.title.trim()) return;
+                                        setManualPins((prev) => [...prev, { title: pinDraft.title.trim(), category: 'feature', frame_index: pinDraft.frame_index }]);
+                                        setPinDraft({ title: '', category: 'feature', frame_index: 0 });
+                                    }}
+                                >
+                                    Add Pin
+                                </button>
+                            </div>
+                            <div className="hotspot-chip-list">
+                                {manualPins.map((p, idx) => (
+                                    <span key={idx} className="badge badge-pistachio">
+                                        {p.title} ({TARGET_EXTERIOR_ANGLES[p.frame_index] ?? 0}°)
+                                    </span>
+                                ))}
+                            </div>
                         </div>
                     </div>
                 )}

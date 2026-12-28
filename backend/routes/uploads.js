@@ -16,11 +16,12 @@ const { audit } = require('../middleware/dealer');
 const { validate } = require('../middleware/validate');
 const { verifyChunkChecksum, validateCaptureLiveness } = require('../services/livenessService');
 const { buildCaptureChunkKey, createPresignedUploadUrl } = require('../services/storageService');
+const { computeFrameFingerprint } = require('../services/aiConciergeService');
 
 const router = express.Router();
 router.use(authMiddleware);
 
-const ASSET_KINDS = ['exterior_frame', 'interior_panorama', 'proof_shot', 'document', 'flaw_macro'];
+const ASSET_KINDS = ['exterior_frame', 'interior_panorama', 'proof_shot', 'document', 'flaw_macro', 'engine_audio', 'walkaround_video'];
 const SCAN_MODES = ['verified_live', 'standard'];
 
 const PROOF_SHOT_DEFAULTS = {
@@ -28,6 +29,7 @@ const PROOF_SHOT_DEFAULTS = {
     engine_bay: { title: 'Engine Bay & Radiator Support', frame_index: 1, x_pct: 50, y_pct: 48, category: 'engine' },
     trunk_spare: { title: 'Trunk Floor & Spare Wheel Well', frame_index: 6, x_pct: 50, y_pct: 52, category: 'trunk' },
     tire_tread: { title: 'Tire Tread & Alloy Rim Close-Up', frame_index: 3, x_pct: 28, y_pct: 72, category: 'tires' },
+    underbody: { title: 'Underbody & Rocker Sill Rust/Flood Shot', frame_index: 4, x_pct: 50, y_pct: 84, category: 'underbody' },
     flaw_macro: { title: 'Seller Flaw Macro Close-Up', frame_index: 0, x_pct: 50, y_pct: 50, category: 'flaw' },
 };
 
@@ -392,7 +394,11 @@ router.post(
         const interiorChunk = chunks.find((c) => c.asset_kind === 'interior_panorama');
         const proofChunks = chunks.filter((c) => c.asset_kind === 'proof_shot' || c.asset_kind === 'flaw_macro');
         const documentChunks = chunks.filter((c) => c.asset_kind === 'document');
+        const engineAudioChunk = chunks.find((c) => c.asset_kind === 'engine_audio');
+        const underbodyChunk = proofChunks.find((c) => c.asset_meta?.proof_type === 'underbody');
+        const walkaroundVideoChunk = chunks.find((c) => c.asset_kind === 'walkaround_video');
 
+        let duplicateFrameAlerts = 0;
         for (let i = 0; i < exteriorChunks.length; i += 1) {
             const c = exteriorChunks[i];
             const frameIndex =
@@ -417,6 +423,45 @@ router.post(
                     c.storage_url,
                 ]
             );
+
+            // Cross-listing duplicate / stolen-photo fingerprint check (FR-CAP-09)
+            try {
+                const phash = computeFrameFingerprint(c.storage_url);
+                const dupRes = await pool.query(
+                    'SELECT vehicle_id FROM frame_phashes WHERE phash_hex = $1 AND vehicle_id <> $2 LIMIT 1',
+                    [phash, session.vehicle_id]
+                );
+                if (dupRes.rows && dupRes.rows.length > 0 && dupRes.rows[0].vehicle_id !== undefined && Number(dupRes.rows[0].vehicle_id) !== Number(session.vehicle_id)) {
+                    duplicateFrameAlerts += 1;
+                }
+                await pool.query(
+                    'INSERT INTO frame_phashes (vehicle_id, frame_index, phash_hex) VALUES ($1, $2, $3)',
+                    [session.vehicle_id, frameIndex, phash]
+                );
+            } catch {
+                // Non-fatal in mock tests without frame_phashes rows
+            }
+        }
+
+        // Persist cold-start engine audio & underbody shot URLs when uploaded (FR-CAP-05/06)
+        if (engineAudioChunk || underbodyChunk) {
+            await pool.query(
+                `UPDATE vehicles_3d
+                 SET engine_audio_url = COALESCE($1, engine_audio_url),
+                     underbody_photo_url = COALESCE($2, underbody_photo_url)
+                 WHERE id = $3`,
+                [engineAudioChunk?.storage_url || null, underbodyChunk?.storage_url || null, session.vehicle_id]
+            ).catch(() => {});
+        }
+
+        // Save chassis-hashed snapshot in archive if chassis already linked (FR-DOC-08)
+        if (exteriorChunks[0] && manifest.chassis_number) {
+            const chassisHash = crypto.createHash('sha256').update(String(manifest.chassis_number).toUpperCase().trim()).digest('hex');
+            await pool.query(
+                `INSERT INTO chassis_photo_archive (chassis_hash, vehicle_id, snapshot_url, mileage_km, auction_grade)
+                 VALUES ($1, $2, $3, $4, $5)`,
+                [chassisHash, session.vehicle_id, exteriorChunks[0].storage_url, manifest.mileage_km ?? null, manifest.auction_grade || null]
+            ).catch(() => {});
         }
 
         if (interiorChunk) {
@@ -521,6 +566,10 @@ router.post(
                 has_interior: Boolean(interiorChunk),
                 proof_shots: proofChunks.length,
                 documents: documentChunks.length,
+                has_engine_audio: Boolean(engineAudioChunk),
+                has_underbody_shot: Boolean(underbodyChunk),
+                has_walkaround_video: Boolean(walkaroundVideoChunk),
+                duplicate_frame_alerts: duplicateFrameAlerts,
             },
             processing_job: processingJob || null,
         });

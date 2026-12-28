@@ -59,7 +59,26 @@ function ShowroomPlayer({ embedMode = false }) {
     const [offerOpen, setOfferOpen] = useState(false);
     const [bookingOpen, setBookingOpen] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
+    const [fullscreen, setFullscreen] = useState(false);
     const [chatBusy, setChatBusy] = useState(false);
+    const viewerBoxRef = useRef(null);
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+            if (e.key === 'Escape' && fullscreen) setFullscreen(false);
+            if (!data?.media?.frame_count) return;
+            if (e.key === 'ArrowRight') {
+                setViewMode('exterior');
+                setTourFrameIndex((prev) => ((prev ?? 0) + 1) % data.media.frame_count);
+            } else if (e.key === 'ArrowLeft') {
+                setViewMode('exterior');
+                setTourFrameIndex((prev) => ((prev ?? 0) - 1 + data.media.frame_count) % data.media.frame_count);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [data, fullscreen]);
     const [actionError, setActionError] = useState('');
     const enteredAtRef = useRef(Date.now());
 
@@ -302,12 +321,30 @@ function ShowroomPlayer({ embedMode = false }) {
                             )}
                             <button
                                 type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => setFullscreen((v) => !v)}
+                                aria-label={fullscreen ? 'Exit fullscreen viewer' : 'Open fullscreen viewer'}
+                            >
+                                {fullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                            </button>
+                            <button
+                                type="button"
                                 className="btn btn-outline btn-sm share-trigger-btn"
                                 onClick={() => setShareOpen(true)}
                             >
                                 <FaShareAlt aria-hidden="true" /> Share / Embed
                             </button>
                         </div>
+
+                        <div
+                            ref={viewerBoxRef}
+                            style={fullscreen ? { position: 'fixed', inset: 0, zIndex: 9999, background: '#0f1f1b', padding: '1rem', overflow: 'auto' } : undefined}
+                        >
+                        {fullscreen && (
+                            <button type="button" className="btn btn-primary btn-sm" style={{ marginBottom: '0.5rem' }} onClick={() => setFullscreen(false)}>
+                                Close Fullscreen (Esc)
+                            </button>
+                        )}
 
                         {viewMode === 'interior' && media.interior ? (
                             <InteriorPanorama
@@ -332,6 +369,7 @@ function ShowroomPlayer({ embedMode = false }) {
                                 vehicleTitle={vehicle.title}
                             />
                         )}
+                        </div>
 
                         {voiceovers && (voiceovers.en || voiceovers.ur) && (
                             <VoiceoverPlayer

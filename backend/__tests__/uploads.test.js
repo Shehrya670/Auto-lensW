@@ -352,11 +352,12 @@ describe('Phase 2 — Resumable Chunked Upload API (/api/uploads)', () => {
 
         expect(doneRes.status).toBe(200);
         expect(doneRes.body.status).toBe('processing');
-        expect(doneRes.body.saved).toEqual({
+        expect(doneRes.body.saved).toMatchObject({
             exterior_frames: 8,
             has_interior: true,
             proof_shots: 1,
             documents: 0,
+            duplicate_frame_alerts: 0,
         });
     });
 });

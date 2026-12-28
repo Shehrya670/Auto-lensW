@@ -217,12 +217,14 @@ async function getVehicleDefects(vehicleId) {
              ORDER BY id ASC`,
             [vehicleId]
         );
+        const { estimateDefectRepairCostPkr } = require('./cvService');
         return (rows || []).map((d) => ({
             ...d,
             x_pct: Number(d.x_pct),
             y_pct: Number(d.y_pct),
             confidence: Number(d.confidence),
             world_pos: buildWorldPos(d),
+            repair_cost_estimate: estimateDefectRepairCostPkr(d.defect_type, d.severity),
         }));
     } catch {
         return [];
