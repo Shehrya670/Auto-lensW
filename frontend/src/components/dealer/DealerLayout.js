@@ -1,5 +1,5 @@
 import React from 'react';
-import { FaThLarge, FaWarehouse, FaTags, FaInbox, FaChartBar, FaStore } from 'react-icons/fa';
+import { FaThLarge, FaWarehouse, FaTags, FaInbox, FaChartBar, FaStore, FaUsers } from 'react-icons/fa';
 import AccountLayout from '../account/AccountLayout';
 import { useDealer } from '../../context/DealerContext';
 
@@ -9,13 +9,14 @@ const LINKS = [
     ['/dealer/offers', 'Offers', FaTags],
     ['/dealer/leads', 'Leads', FaInbox],
     ['/dealer/analytics', 'Analytics', FaChartBar],
+    ['/dealer/team', 'Team & Branding', FaUsers],
     ['/dealer/profile', 'Dealership', FaStore],
 ];
 
 const BANNERS = {
-    pending: ['Awaiting verification', 'DriveDeal is reviewing your dealership. You can add inventory and prepare offers as drafts; publishing unlocks once you are verified.'],
-    rejected: ['Verification declined', 'Your dealership was not approved. Review the note below, update your details and contact DriveDeal support.'],
-    suspended: ['Dealership suspended', 'Your offers are hidden from buyers and your account is read-only. Contact DriveDeal support.'],
+    pending: ['Awaiting verification', 'AutoLens is reviewing your dealership. You can add inventory and prepare offers as drafts; publishing unlocks once you are verified.'],
+    rejected: ['Verification declined', 'Your dealership was not approved. Review the note below, update your details and contact AutoLens support.'],
+    suspended: ['Dealership suspended', 'Your offers are hidden from buyers and your account is read-only. Contact AutoLens support.'],
 };
 
 export function VerificationBanner({ dealer }) {
@@ -24,7 +25,7 @@ export function VerificationBanner({ dealer }) {
     return (
         <div className={`notice notice-${dealer.verification_status}`} role="status">
             <strong>{b[0]}.</strong> {b[1]}
-            {dealer.verification_notes && dealer.verification_status !== 'pending' && <p className="notice-note">Note from DriveDeal: {dealer.verification_notes}</p>}
+            {dealer.verification_notes && dealer.verification_status !== 'pending' && <p className="notice-note">Note from AutoLens: {dealer.verification_notes}</p>}
         </div>
     );
 }

@@ -53,7 +53,16 @@ async function migrate(pool, { log = console.log } = {}) {
 module.exports = { migrate };
 
 if (require.main === module) {
-    const pool = require('../db');
+    require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') });
+    const { Pool } = require('pg');
+    // Prefer direct (unpooled) connection for advisory locks on Neon/PgBouncer
+    const pool = process.env.DATABASE_URL_UNPOOLED
+        ? new Pool({
+              connectionString: process.env.DATABASE_URL_UNPOOLED,
+              ssl: { rejectUnauthorized: false },
+              connectionTimeoutMillis: 15000,
+          })
+        : require('../db');
     (async () => {
         try {
             await migrate(pool);

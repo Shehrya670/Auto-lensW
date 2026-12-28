@@ -203,9 +203,10 @@ async function seedDemo(pool, { log = console.log } = {}) {
                  '+92 300 0000000', `${key}@drivedeal.test`, address, city,
                  'DEMO: auto-approved by seed script. No real documents were reviewed.']
             );
-            dealers.push({ id: d.id, city });
+            dealers.push({ id: d.id, city, ownerId });
         }
         const dealerIds = dealers.map((d) => d.id);
+        const dealerOwners = dealers.map((d) => d.ownerId);
 
         // ── Reset demo activity (only rows belonging to demo dealers) ───────
         await client.query('DELETE FROM dealer_reviews WHERE dealer_id = ANY($1)', [dealerIds]);
@@ -314,6 +315,109 @@ async function seedDemo(pool, { log = console.log } = {}) {
                      JSON.stringify({ note: 'DEMO quotation', vehicle_price: offer.total }),
                      'DEMO quotation — not a real commercial offer.']
                 );
+            }
+        }
+
+        // ── Demo 3D Showrooms (Phase 1 — Module B) ──────────────────────────
+        const hasVehicles3d = await client.query(`SELECT to_regclass('public.vehicles_3d') AS tbl`);
+        if (hasVehicles3d.rows[0]?.tbl) {
+            await client.query('DELETE FROM vehicles_3d WHERE is_demo = true');
+            const demo3d = [
+                {
+                    slug: 'demo-toyota-corolla-altis-2025',
+                    ownerId: dealerOwners[0],
+                    dealerId: dealerIds[0],
+                    title: '2025 Toyota Corolla Altis 1.6 X CVT',
+                    make: 'Toyota', model: 'Corolla', variant: 'Altis 1.6 X CVT', year: 2025,
+                    body: 'sedan', city: 'Islamabad', regCity: 'Islamabad', price: 6_700_000,
+                    mileage: 11200, trans: 'cvt', fuel: 'petrol', color: 'Super White', cc: 1598,
+                    grade: null, status: 'published', verify: 'verified',
+                    summary: { live_capture: true, chassis_match: true, trim_match: true, excise_status: 'mtmis_confirmed', jdm_auction: 'not_applicable' },
+                    hotspots: [
+                        ['feature', 'exterior', 'LED Headlamps & DRLs', 'Factory bi-beam LED headlamps with daytime running lights.', 'lighting', 0, 74, 58, true],
+                        ['feature', 'exterior', '16" Alloy Rims', 'Factory gunmetal multi-spoke alloy wheels with near-new tires.', 'wheels', 3, 62, 72, true],
+                        ['feature', 'exterior', 'Reverse Camera & Trunk', 'Integrated rear-view camera with factory trunk garnish.', 'safety', 6, 52, 54, true],
+                        ['proof_shot', 'exterior', 'Ignition-ON Odometer (11,200 km)', 'Verified ignition-ON cluster photo — no warning lights active.', 'odometer', 2, 48, 42, false],
+                        ['proof_shot', 'exterior', 'Engine Bay Proof Shot', '1.6L Dual VVT-i engine bay — original seals intact.', 'engine', 1, 66, 48, false],
+                    ],
+                },
+                {
+                    slug: 'demo-daihatsu-rocky-g-hybrid-2023',
+                    ownerId: dealerOwners[1],
+                    dealerId: dealerIds[1],
+                    title: '2023 Daihatsu Rocky G Premium Hybrid (JDM)',
+                    make: 'Daihatsu', model: 'Rocky', variant: 'G Hybrid', year: 2023,
+                    body: 'crossover', city: 'Islamabad', regCity: 'Unregistered', price: 6_950_000,
+                    mileage: 18400, trans: 'cvt', fuel: 'hybrid', color: 'Pearl Black', cc: 1196,
+                    grade: '4.5', status: 'published', verify: 'verified',
+                    summary: { live_capture: true, chassis_match: true, trim_match: true, jdm_auction: 'verified', auction_grade: '4.5', excise_status: 'unregistered_import' },
+                    hotspots: [
+                        ['feature', 'exterior', 'Smart Assist Radar & Push Start', 'JDM G-grade safety suite with lane-keep and keyless entry.', 'safety', 0, 50, 52, true],
+                        ['feature', 'exterior', '17" Two-Tone Alloy Wheels', 'Factory diamond-cut alloy wheels unique to the G trim.', 'wheels', 3, 35, 72, true],
+                        ['proof_shot', 'exterior', 'JDM Grade 4.5 Auction Match', 'Master auction record verified: Grade 4.5 / Interior A / 18,120 km at auction.', 'document', 4, 55, 44, false],
+                        ['proof_shot', 'exterior', 'Ignition-ON Odometer (18,400 km)', 'Consistent with verified Japanese auction mileage.', 'odometer', 9, 46, 43, false],
+                    ],
+                },
+                {
+                    slug: 'demo-honda-civic-rs-2024',
+                    ownerId: dealerOwners[3],
+                    dealerId: dealerIds[3],
+                    title: '2024 Honda Civic RS 1.5 Turbo',
+                    make: 'Honda', model: 'Civic', variant: 'RS 1.5 Turbo CVT', year: 2024,
+                    body: 'sedan', city: 'Rawalpindi', regCity: 'Islamabad', price: 9_650_000,
+                    mileage: 8900, trans: 'cvt', fuel: 'petrol', color: 'Meteoroid Gray', cc: 1498,
+                    grade: null, status: 'reserved', verify: 'partially_verified',
+                    summary: { live_capture: true, chassis_match: true, trim_match: true, excise_status: 'ocr_only' },
+                    hotspots: [
+                        ['feature', 'exterior', 'Honda Sensing & Sunroof', 'Adaptive cruise, collision mitigation, and electric sunroof.', 'safety', 2, 52, 34, true],
+                        ['feature', 'exterior', 'RS Matte Black Alloy Rims', '17" RS gloss-black alloys with red brake calipers.', 'wheels', 9, 64, 72, true],
+                        ['proof_shot', 'exterior', 'Engine Bay (1.5L VTEC Turbo)', 'Original factory seals and turbo heat shield intact.', 'engine', 0, 54, 48, false],
+                    ],
+                },
+            ];
+
+            for (const item of demo3d) {
+                const { rows: [v3d] } = await client.query(
+                    `INSERT INTO vehicles_3d
+                        (slug, owner_user_id, dealer_id, title, make, model, variant_name, model_year,
+                         body_type, city, registration_city, registration_status, asking_price, mileage_km,
+                         transmission, fuel_type, exterior_color, engine_cc, description, auction_grade,
+                         status, verification_status, verification_summary, is_public_marketplace, is_demo)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,true,true)
+                     RETURNING id`,
+                    [
+                        item.slug, item.ownerId, item.dealerId, item.title, item.make, item.model, item.variant,
+                        item.year, item.body, item.city, item.regCity,
+                        item.regCity === 'Unregistered' ? 'unregistered' : 'registered',
+                        item.price, item.mileage, item.trans, item.fuel, item.color, item.cc,
+                        'DEMO 3D Showroom vehicle seeded to demonstrate AutoLens interactive 360° player, hotspots and proof shots.',
+                        item.grade, item.status, item.verify, JSON.stringify(item.summary),
+                    ]
+                );
+                // 12-angle exterior spin frames (30° increments)
+                for (let fi = 0; fi < 12; fi += 1) {
+                    const angle = fi * 30;
+                    const img = fi % 2 === 0 ? '/images/hero-cars.jpg' : '/images/car-keys.jpg';
+                    await client.query(
+                        `INSERT INTO vehicle_spin_frames (vehicle_id, frame_index, angle_deg, preview_url, high_res_url)
+                         VALUES ($1, $2, $3, $4, $4)`,
+                        [v3d.id, fi, angle, img]
+                    );
+                }
+                await client.query(
+                    `INSERT INTO vehicle_interior_panoramas (vehicle_id, panorama_url, preview_url, default_yaw, default_pitch)
+                     VALUES ($1, '/images/hero-dashboard.jpg', '/images/hero-dashboard.jpg', 0, 0)`,
+                    [v3d.id]
+                );
+                for (let hi = 0; hi < item.hotspots.length; hi += 1) {
+                    const [hType, vMode, title, desc, cat, frameIdx, xPct, yPct, editable] = item.hotspots[hi];
+                    await client.query(
+                        `INSERT INTO vehicle_hotspots
+                            (vehicle_id, hotspot_type, view_mode, title, description, category, frame_index, x_pct, y_pct, closeup_url, is_editable, sort_order)
+                         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'/images/hero-dashboard.jpg',$10,$11)`,
+                        [v3d.id, hType, vMode, title, desc, cat, frameIdx, xPct, yPct, editable, hi]
+                    );
+                }
             }
         }
 

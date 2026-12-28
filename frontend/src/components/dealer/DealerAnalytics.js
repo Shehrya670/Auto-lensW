@@ -64,12 +64,20 @@ function WeeklyEnquiriesChart({ weeks }) {
 function DealerAnalytics() {
     const [data, setData] = useState(null);
     const [stats, setStats] = useState(null);
+    const [telemetry, setTelemetry] = useState(null);
+    const [range, setRange] = useState('30d');
     const [error, setError] = useState(false);
 
     useEffect(() => {
         api.get('/dealer/analytics').then((r) => setData(r.data)).catch(() => setError(true));
         api.get('/dealer/stats').then((r) => setStats(r.data.stats)).catch(() => setError(true));
     }, []);
+
+    useEffect(() => {
+        api.get('/dealer/telemetry', { params: { range } })
+            .then((r) => setTelemetry(r.data))
+            .catch(() => {});
+    }, [range]);
 
     const hasEnquiries = data?.weekly_enquiries.some((w) => w.enquiries > 0);
     const hours = data?.median_response_hours;
@@ -113,6 +121,38 @@ function DealerAnalytics() {
                                 </tbody>
                             </table>
                         </div></div>
+                    )}
+                </section>
+            )}
+            {telemetry?.summary && (
+                <section className="dash-section" style={{ marginTop: '2rem' }} aria-label="3D Showroom Engagement Telemetry">
+                    <div className="dash-section-head">
+                        <h2>3D Showroom Buyer Telemetry</h2>
+                        <div className="voiceover-lang-toggle" role="group" aria-label="Telemetry time range">
+                            {['7d', '30d', '90d'].map((r) => (
+                                <button key={r} type="button" className={`lang-btn${range === r ? ' active' : ''}`} onClick={() => setRange(r)}>
+                                    {r}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="stat-tiles">
+                        <div className="stat-tile static"><span className="stat-num">{telemetry.summary.total_views}</span><span className="stat-label">3D Showroom Views</span><span className="stat-hint">last {range}</span></div>
+                        <div className="stat-tile static"><span className="stat-num">{telemetry.summary.avg_dwell_sec}s</span><span className="stat-label">Avg. 3D Dwell Time</span><span className="stat-hint">inspection duration</span></div>
+                        <div className="stat-tile static"><span className="stat-num">{telemetry.summary.interior_toggle_rate_pct}%</span><span className="stat-label">Interior 360° Rate</span><span className="stat-hint">cabin views</span></div>
+                        <div className="stat-tile static"><span className="stat-num">{telemetry.summary.whatsapp_clicks} ({telemetry.summary.whatsapp_conversion_pct}%)</span><span className="stat-label">WhatsApp Clicks</span><span className="stat-hint">direct buyer leads</span></div>
+                    </div>
+                    {telemetry.views_by_source?.length > 0 && (
+                        <div className="table-card" style={{ marginTop: '0.85rem' }}>
+                            <table className="data-table">
+                                <thead><tr><th scope="col">Traffic Source</th><th scope="col">3D Views</th></tr></thead>
+                                <tbody>
+                                    {telemetry.views_by_source.map((s) => (
+                                        <tr key={s.source}><td style={{ textTransform: 'capitalize' }}>{s.source}</td><td>{s.views}</td></tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     )}
                 </section>
             )}

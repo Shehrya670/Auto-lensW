@@ -24,7 +24,7 @@ function DealerProfile() {
     };
 
     return (
-        <DealerLayout title="Dealership" subtitle="These details appear on your offers. Verification is managed by DriveDeal.">
+        <DealerLayout title="Dealership" subtitle="These details appear on your offers and 3D showroom. Verification is managed by AutoLens.">
             <dl className="status-strip">
                 <div><dt>Verification</dt><dd>{STATUS_TEXT[dealer.verification_status] || dealer.verification_status}</dd></div>
                 <div><dt>Verified on</dt><dd>{dealer.verified_at ? formatDate(dealer.verified_at) : '—'}</dd></div>

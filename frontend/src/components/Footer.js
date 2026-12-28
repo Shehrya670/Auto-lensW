@@ -1,22 +1,32 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { BrandWordmark } from './brand/BrandMark';
 
 function Footer() {
+    const auth = useAuth();
+    const user = auth?.user || null;
+    const profileLink = user?.user_type === 'dealer'
+        ? '/dealer/profile'
+        : user?.user_type === 'admin'
+            ? '/admin/dashboard'
+            : '/buyer/profile';
+
     return (
         <footer className="footer">
             <div className="footer-content">
                 <div className="footer-brand">
-                    <Link to="/" className="nav-logo" aria-label="DriveDeal home"><BrandWordmark size={26} /></Link>
-                    <p>Pakistan's new-car deal intelligence marketplace. Compare complete dealer offers for the exact car you want.</p>
+                    <Link to="/" className="nav-logo" aria-label="AutoLens home"><BrandWordmark size={26} /></Link>
+                    <p>Pakistan's AI-powered 360° automotive visualization, document verification, and trusted car marketplace.</p>
                 </div>
 
                 <div className="footer-col">
                     <h4>Marketplace</h4>
                     <ul>
                         <li><Link to="/cars">Browse cars</Link></li>
+                        <li><Link to="/3d-marketplace">3D Marketplace</Link></li>
+                        <li><Link to="/verify-chassis">Verify JDM chassis</Link></li>
                         <li><Link to="/#how-it-works">How it works</Link></li>
-                        <li><Link to="/#deal-score">Deal Score</Link></li>
                     </ul>
                 </div>
 
@@ -32,14 +42,24 @@ function Footer() {
                 <div className="footer-col">
                     <h4>Account</h4>
                     <ul>
-                        <li><Link to="/login">Sign in</Link></li>
-                        <li><Link to="/signup">Create account</Link></li>
-                        <li><Link to="/profile">Your profile</Link></li>
+                        {user ? (
+                            <>
+                                <li><Link to={profileLink}>{user.user_type === 'admin' ? 'Admin console' : 'Your profile'}</Link></li>
+                                {user.user_type !== 'admin' && <li><Link to="/capture">3D Capture Studio</Link></li>}
+                                <li><Link to="/cars">Marketplace</Link></li>
+                            </>
+                        ) : (
+                            <>
+                                <li><Link to="/login">Sign in</Link></li>
+                                <li><Link to="/signup">Create account</Link></li>
+                                <li><Link to="/verify-chassis">Verify chassis</Link></li>
+                            </>
+                        )}
                     </ul>
                 </div>
             </div>
             <div className="footer-bottom">
-                <span>© {new Date().getFullYear()} DriveDeal. All rights reserved.</span>
+                <span>© {new Date().getFullYear()} AutoLens. All rights reserved.</span>
                 <span>Dealers, offers and prices marked DEMO are illustrative data for this MVP.</span>
             </div>
         </footer>

@@ -1,0 +1,22 @@
+# Core API & storage runtime (CPU or GPU)
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+httpx==0.28.1
+boto3==1.35.76
+numpy==1.26.4
+pillow==11.0.0
+opencv-python-headless==4.10.0.84
+python-dotenv==1.0.1
+
+# ── GPU ML Stack (install inside CUDA 12.4 container / RunPod / Modal) ────────
+# torch==2.5.1
+# torchvision==0.20.1
+# timm==1.0.12
+# transformers==4.47.1       # SAM 2.1, BiRefNet, Depth Anything V2, RT-DETR v2, Mask2Former
+# onnxruntime-gpu==1.20.1
+# gsplat==1.4.0              # Apache-2.0 3D Gaussian Splatting trainer
+# pycolmap==3.10.0           # Camera pose estimation / GLOMAP bridge
+# spz                        # Niantic MIT .spz Gaussian Splat compressor
+# paddleocr==2.9.1           # Document & JDM Auction Sheet OCR
+# ultralytics==8.3.50        # Optional (AGPL-3.0 or Enterprise license)

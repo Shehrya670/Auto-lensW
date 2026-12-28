@@ -10,13 +10,15 @@ jest.mock('../../context/AuthContext', () => ({
 
 afterEach(() => { mockUser = null; });
 
-test('shows the DriveDeal brand, main links and auth buttons when logged out', () => {
+test('shows the AutoLens brand, main links and auth buttons when logged out', () => {
   render(<MemoryRouter><Navbar /></MemoryRouter>);
 
   const nav = screen.getByRole('navigation', { name: 'Main' });
-  expect(within(nav).getByLabelText('DriveDeal home')).toHaveTextContent('DriveDeal');
+  expect(within(nav).getByLabelText('AutoLens home')).toHaveTextContent('AutoLens');
   const browse = nav.querySelector(".nav-menu a.nav-link[href='/cars']");
   expect(browse).toHaveTextContent('Browse Cars');
+  expect(nav.querySelector(".nav-menu a.nav-link[href='/3d-marketplace']")).toHaveTextContent('3D Marketplace');
+  expect(nav.querySelector(".nav-menu a.nav-link[href='/verify-chassis']")).toHaveTextContent('Verify Chassis');
   expect(nav.querySelector(".nav-menu a[href='/#deal-score']")).toBeInTheDocument();
   expect(nav.querySelector('.nav-auth')).toHaveTextContent(/Login/);
   expect(nav.querySelector('.nav-auth')).toHaveTextContent(/Sign Up/);

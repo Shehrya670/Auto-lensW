@@ -42,6 +42,7 @@ const renderWith = (ui, path = '/') => render(
                 <Routes>
                     <Route path="*" element={ui} />
                     <Route path="/login" element={<div>Login page</div>} />
+                    <Route path="/dealer/dashboard" element={<div>Dealer dashboard</div>} />
                     <Route path="/dashboard" element={<div>Dashboard redirect</div>} />
                 </Routes>
                 <Probe />
@@ -110,10 +111,10 @@ describe('SaveCarButton', () => {
 });
 
 describe('ProtectedRoute roles', () => {
-    test('a dealer opening a buyer page is redirected to /dashboard', () => {
+    test('a dealer opening a buyer page is redirected directly to /dealer/dashboard', () => {
         mockUser = { id: 1, user_type: 'dealer' };
         renderWith(<ProtectedRoute roles={['buyer', 'seller']}><div>Buyer page</div></ProtectedRoute>, '/buyer/enquiries');
-        expect(screen.getByText('Dashboard redirect')).toBeInTheDocument();
+        expect(screen.getByText('Dealer dashboard')).toBeInTheDocument();
     });
 });
 

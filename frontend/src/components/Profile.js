@@ -17,7 +17,11 @@ function Profile() {
     useEffect(() => {
         if (user) {
             setForm({ name: user.name||'', phone: user.phone||'', location: user.location||'', bio: user.bio||'' });
-            setAvatarPreview(user.avatar_url ? `${BASE_URL}${user.avatar_url}` : null);
+            setAvatarPreview(
+                user.avatar_url
+                    ? (user.avatar_url.startsWith('http') ? user.avatar_url : `${BASE_URL}${user.avatar_url}`)
+                    : null
+            );
         }
     }, [user]);
 
@@ -75,7 +79,11 @@ function Profile() {
         } catch (err) {
             toast.error(err.response?.data?.message || 'Upload failed');
             // Revert preview
-            setAvatarPreview(user.avatar_url ? `${BASE_URL}${user.avatar_url}` : null);
+            setAvatarPreview(
+                user.avatar_url
+                    ? (user.avatar_url.startsWith('http') ? user.avatar_url : `${BASE_URL}${user.avatar_url}`)
+                    : null
+            );
         }
         setUploading(false);
     };

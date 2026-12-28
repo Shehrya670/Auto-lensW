@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { FaHeart, FaRegHeart, FaGasPump, FaCog, FaTachometerAlt, FaCar } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import api, { BASE_URL } from '../api';
@@ -8,11 +8,12 @@ import { useToast } from './Toast';
 function CarCard({ car, isFavorited = false, onFavoriteChange }) {
     const { user } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
     const toast = useToast();
 
     const handleFavoriteClick = async (e) => {
         e.stopPropagation();
-        if (!user) { navigate('/login'); return; }
+        if (!user) { navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`); return; }
         try {
             if (isFavorited) {
                 await api.delete(`/favorites/${car.id}`);

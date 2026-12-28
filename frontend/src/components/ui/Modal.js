@@ -2,12 +2,13 @@ import React, { useEffect, useRef } from 'react';
 import { FaTimes } from 'react-icons/fa';
 
 /** Accessible modal: Escape and backdrop close it, focus moves inside, body scroll is locked. */
-function Modal({ title, onClose, children, wide = false, role = 'dialog' }) {
+function Modal({ open = true, title, onClose, children, wide = false, role = 'dialog' }) {
     const ref = useRef(null);
     const closeRef = useRef(onClose);
     closeRef.current = onClose;
 
     useEffect(() => {
+        if (!open) return undefined;
         const prev = document.activeElement;
         const focusable = ref.current?.querySelector('[autofocus], input, select, textarea, button:not(.icon-btn)');
         (focusable || ref.current)?.focus();
@@ -19,7 +20,9 @@ function Modal({ title, onClose, children, wide = false, role = 'dialog' }) {
             document.body.style.overflow = '';
             if (prev && prev.focus) prev.focus();
         };
-    }, []);
+    }, [open]);
+
+    if (!open) return null;
 
     return (
         <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

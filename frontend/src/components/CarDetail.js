@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { FaArrowLeft, FaPhone, FaEnvelope, FaHeart, FaRegHeart, FaCar, FaGasPump, FaCog, FaTachometerAlt, FaCalendar, FaPalette, FaCheckCircle } from 'react-icons/fa';
 import api, { BASE_URL } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +8,7 @@ import { useToast } from './Toast';
 function CarDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const { user } = useAuth();
     const toast = useToast();
     const [car, setCar] = useState(null);
@@ -49,7 +50,7 @@ function CarDetail() {
     }, [handleKeyDown]);
 
     const handleFavorite = async () => {
-        if (!user) { navigate('/login'); return; }
+        if (!user) { navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`); return; }
         try {
             if (isFavorited) {
                 await api.delete(`/favorites/${id}`);

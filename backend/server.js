@@ -1,12 +1,13 @@
+const path = require('path');
 const cors = require('cors');
 const express = require('express');
 const dotenv = require('dotenv');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
-const pool = require('./db');
 
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+const pool = require('./db');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '5000', 10);
@@ -38,20 +39,26 @@ app.use(
     cors({
         origin: (origin, callback) => {
             if (!origin) return callback(null, true);
-            if (allowedOrigins.includes(origin)) return callback(null, true);
+            if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) return callback(null, true);
             return callback(new Error('Not allowed by CORS'));
         },
         credentials: true,
     })
 );
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+        req.rawBody = buf;
+    },
+}));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 100,
+    max: process.env.NODE_ENV === 'test' ? 1000 : 100,
     standardHeaders: true,
     legacyHeaders: false,
+    message: { success: false, message: 'Too many authentication requests. Please try again later.' },
 });
 app.use('/api/auth', authLimiter);
 
@@ -60,11 +67,31 @@ const { authMiddleware } = require('./middleware/auth');
 app.use('/api/cars', require('./routes/cars'));
 app.use('/api/favorites', require('./routes/favorites'));
 
-// DriveDeal new-car marketplace
+// AutoLens 3D Showroom, Capture Studio, Processing Pipeline & Digital Twin APIs
+const { verifyRouter, vehicleDocsRouter, showroomCertRouter } = require('./routes/verification');
+const { storefrontRouter } = require('./routes/storefront');
+const { taxRouter, savedSearchRouter, reportRouter } = require('./routes/marketplace3d');
+app.use('/api/verify', verifyRouter);
+app.use('/api/dealers', storefrontRouter);
+app.use('/api/tax-schedules', taxRouter);
+app.use('/api/saved-searches', savedSearchRouter);
+app.use('/api/showroom', showroomCertRouter);
+app.use('/api/showroom', require('./routes/showroom'));
+app.use('/api/vehicles', require('./routes/processing'));
+app.use('/api/vehicles', require('./routes/condition'));
+app.use('/api/vehicles', require('./routes/voiceover'));
+app.use('/api/vehicles', vehicleDocsRouter);
+app.use('/api/vehicles', reportRouter);
+app.use('/api/vehicles', require('./routes/vehicles'));
+app.use('/api/uploads', require('./routes/uploads'));
+app.use('/api/internal/ai-worker', require('./routes/aiWebhook'));
+
+// Marketplace & Deal Intelligence APIs
 app.use('/api/catalog', require('./routes/catalog'));
 app.use('/api/enquiries', require('./routes/enquiries'));
 app.use('/api/saved-cars', require('./routes/savedCars'));
 app.use('/api/dealer', require('./routes/dealer'));
+app.use('/api/admin', require('./routes/admin'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/v1', require('./routes/dealScore'));
 
@@ -155,6 +182,8 @@ app.get('/', (_req, res) => {
         status: 'running',
         endpoints: {
             auth: '/api/auth',
+            showroom: '/api/showroom',
+            vehicles: '/api/vehicles',
             cars: '/api/cars',
             favorites: '/api/favorites',
             search: '/api/search',

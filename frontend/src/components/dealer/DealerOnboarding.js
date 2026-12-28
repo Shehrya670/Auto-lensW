@@ -23,12 +23,12 @@ function DealerOnboarding({ onDone }) {
                 <span className="eyebrow">Dealer onboarding</span>
                 <h1 className="page-title">Register your dealership</h1>
                 <p className="section-subtitle">
-                    DriveDeal verifies every dealership before its offers go live. Until then you can add stock and prepare offers as drafts.
+                    AutoLens verifies every dealership before its offers go live. Until then you can add stock and prepare offers as drafts.
                 </p>
                 <ol className="onboarding-steps">
                     <li className="done">Account created</li>
                     <li className="current">Dealership details</li>
-                    <li>Verification by DriveDeal</li>
+                    <li>Verification by AutoLens</li>
                     <li>Publish offers</li>
                 </ol>
             </header>

@@ -59,8 +59,8 @@ function VariantDetail() {
     useEffect(() => { if (data) recordRecentCar(data.car.slug); }, [data]);
 
     useEffect(() => {
-        if (data) document.title = `${data.car.brand.name} ${data.car.model.name} ${data.car.variant_name} — dealer offers | DriveDeal`;
-        return () => { document.title = 'DriveDeal — Compare New-Car Deals in Pakistan'; };
+        if (data) document.title = `${data.car.brand.name} ${data.car.model.name} ${data.car.variant_name} — dealer offers | AutoLens`;
+        return () => { document.title = 'AutoLens — Verified 3D Cars & Best Dealer Deals in Pakistan'; };
     }, [data]);
 
     const offers = useMemo(() => (data ? [...data.offers].sort(OFFER_SORTS[offerSort]) : []), [data, offerSort]);

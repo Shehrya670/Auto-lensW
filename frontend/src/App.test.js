@@ -13,11 +13,11 @@ jest.mock('./api', () => {
 
 beforeAll(() => { window.scrollTo = jest.fn(); });
 
-test('renders the DriveDeal landing page with live stats and the demo-data notice', async () => {
+test('renders the AutoLens landing page with live stats and the demo-data notice', async () => {
   render(<App />);
   expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/Find your best new.car deal/i);
   expect(await screen.findByText('live dealer offers')).toBeInTheDocument();
   expect(screen.getByText(/demo data for this MVP/i)).toBeInTheDocument();
   expect(await screen.findByText('No cars listed yet')).toBeInTheDocument();
-  expect(screen.getByText(/© \d{4} DriveDeal/)).toBeInTheDocument();
+  expect(screen.getByText(/© \d{4} AutoLens/)).toBeInTheDocument();
 });

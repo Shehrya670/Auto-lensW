@@ -1,6 +1,6 @@
 {
-  "short_name": "DriveDeal",
-  "name": "DriveDeal — Compare new-car deals",
+  "short_name": "AutoLens",
+  "name": "AutoLens — Verified 360° Car Showrooms",
   "icons": [
     { "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any" }
   ],

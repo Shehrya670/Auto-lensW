@@ -165,7 +165,7 @@ function HowItWorks() {
         <section className="section section-tinted" id="how-it-works">
             <div className="container">
                 <div className="section-head center">
-                    <span className="eyebrow">How DriveDeal works</span>
+                    <span className="eyebrow">How AutoLens works</span>
                     <h2 className="section-title">One car. Multiple dealers. One best deal.</h2>
                 </div>
                 <div className="steps-grid">
@@ -199,7 +199,7 @@ function WhyCompleteCost() {
                     <span className="eyebrow">Why complete deal comparison matters</span>
                     <h2 className="section-title">The lowest advertised price is rarely the cheapest car.</h2>
                     <p className="section-subtitle">
-                        Charges, insurance and registration differ from dealer to dealer. DriveDeal adds them up so you
+                        Charges, insurance and registration differ from dealer to dealer. AutoLens adds them up so you
                         compare what you will actually pay.
                     </p>
                     <ul className="check-list">
@@ -298,7 +298,7 @@ function DealScoreSection() {
                         );
                     })}
                     <div className="weights-foot">
-                        Current weights{version ? ` · scoring engine ${version}` : ''}. Weights are set by DriveDeal administrators and published here.
+                        Current weights{version ? ` · scoring engine ${version}` : ''}. Weights are set by AutoLens administrators and published here.
                     </div>
                 </div>
             </div>
@@ -308,7 +308,7 @@ function DealScoreSection() {
 
 function Benefits() {
     const items = [
-        [FaShieldAlt, 'Verified dealer network', 'Dealers are approved by DriveDeal before they can publish offers. Demo dealers are always labelled.'],
+        [FaShieldAlt, 'Verified dealer network', 'Dealers are approved by AutoLens before they can publish offers. Demo dealers are always labelled.'],
         [FaReceipt, 'No surprises at delivery', 'See every disclosed cost before you visit a showroom, and which costs a dealer left out.'],
         [FaBalanceScale, 'Decide in minutes, not weeks', 'Stop calling showrooms one by one. Every offer for your car is on one page.'],
     ];
@@ -317,7 +317,7 @@ function Benefits() {
             <div className="container">
                 <div className="section-head">
                     <span className="eyebrow">Built on trust</span>
-                    <h2 className="section-title">Why buyers use DriveDeal</h2>
+                    <h2 className="section-title">Why buyers use AutoLens</h2>
                 </div>
                 <div className="benefit-grid">
                     {items.map(([Icon, title, text]) => (
@@ -358,11 +358,54 @@ function DealerCta() {
     );
 }
 
+function LiveShowroomsSection() {
+    const [vehicles, setVehicles] = useState([]);
+    useEffect(() => {
+        api.get('/showroom', { params: { limit: 3 } })
+            .then((r) => setVehicles(r.data.vehicles || []))
+            .catch(() => setVehicles([]));
+    }, []);
+    if (!vehicles.length) return null;
+    return (
+        <section className="section" id="showrooms-3d" style={{ paddingTop: 0 }}>
+            <div className="container">
+                <div className="section-head-row">
+                    <div className="section-head">
+                        <span className="eyebrow">AutoLens 360° Showrooms</span>
+                        <h2>Inspect real cars in interactive 360°</h2>
+                    </div>
+                    <Link to="/3d-marketplace" className="see-all-link">Browse all 3D showrooms <FaArrowRight aria-hidden="true" /></Link>
+                </div>
+                <div className="similar-grid">
+                    {vehicles.map((item) => (
+                        <Link key={item.id} to={`/car/${item.slug}?src=marketplace`} className="similar-card">
+                            <div className="similar-thumb">
+                                {item.hero_image && <img src={item.hero_image} alt={item.title} />}
+                                <span className="spinner-pill">360° · {item.frame_count} angles</span>
+                            </div>
+                            <div className="similar-body">
+                                <h4>{item.title}</h4>
+                                <div className="similar-price">{formatPKR(item.asking_price)}</div>
+                                <div className="similar-meta">
+                                    {item.city}
+                                    {item.auction_grade ? ` · JDM Grade ${item.auction_grade}` : ''}
+                                    {item.verification_status === 'verified' ? ' · Verified' : ''}
+                                </div>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            </div>
+        </section>
+    );
+}
+
 function LandingPage() {
     return (
         <div className="landing">
             <HeroSection />
             <StatsStrip />
+            <LiveShowroomsSection />
             <PopularCars />
             <HowItWorks />
             <WhyCompleteCost />

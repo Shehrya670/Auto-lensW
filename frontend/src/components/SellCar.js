@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './Toast';
 import api from '../api';
@@ -111,6 +111,10 @@ function SellCar() {
             <div className="sell-card">
                 <h2>Post Your Car</h2>
                 <p className="subtitle">Fill in the details below to list your car for sale</p>
+                <div className="alert alert-info" style={{ marginBottom: '1rem' }}>
+                    Want a <strong>360° interactive showroom</strong> with AI condition map &amp; voiceover instead of static photos?{' '}
+                    <Link to="/capture" style={{ fontWeight: 700, textDecoration: 'underline' }}>Open 3D Capture Studio</Link>
+                </div>
 
                 <form onSubmit={handleSubmit}>
                     <p className="form-section-title">Vehicle Information</p>

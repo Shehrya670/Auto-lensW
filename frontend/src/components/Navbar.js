@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FaSignOutAlt, FaUser, FaHeart, FaList, FaChevronDown, FaThLarge, FaComments, FaTags, FaInbox, FaStore } from 'react-icons/fa';
-import { isBuyer } from '../context/SavedCarsContext';
+import { FaSignOutAlt, FaUser, FaHeart, FaList, FaChevronDown, FaThLarge, FaComments, FaTags, FaInbox, FaStore, FaCamera, FaShieldAlt, FaCar, FaBell } from 'react-icons/fa';
 import { BrandWordmark } from './brand/BrandMark';
 
 const LINKS = [
     { to: '/cars', label: 'Browse Cars', route: true },
-    { to: '/#how-it-works', label: 'How it works' },
+    { to: '/3d-marketplace', label: '3D Marketplace', route: true },
+    { to: '/verify-chassis', label: 'Verify Chassis', route: true },
     { to: '/#deal-score', label: 'Deal Score' },
     { to: '/#dealers', label: 'For dealers' },
 ];
@@ -46,13 +46,19 @@ function Navbar() {
         navigate('/');
     };
 
-    const accountLinks = isBuyer(user)
-        ? [['/buyer/dashboard', 'Dashboard', FaThLarge], ['/buyer/saved-cars', 'Saved cars', FaHeart],
-           ['/buyer/enquiries', 'Enquiries & quotes', FaComments], ['/buyer/profile', 'Profile', FaUser]]
-        : user?.user_type === 'dealer'
-            ? [['/dealer/dashboard', 'Dealer dashboard', FaThLarge], ['/dealer/offers', 'Offers', FaTags],
-               ['/dealer/leads', 'Leads', FaInbox], ['/dealer/profile', 'Dealership', FaStore]]
-            : [['/profile', 'Profile', FaUser], ['/favorites', 'Saved listings', FaHeart], ['/my-listings', 'My listings', FaList]];
+    const accountLinks = user?.user_type === 'buyer'
+        ? [['/cars', 'Marketplace', FaCar], ['/3d-marketplace', '3D Marketplace', FaCamera], ['/buyer/saved-cars', 'Saved cars', FaHeart],
+           ['/buyer/alerts', 'Saved alerts', FaBell], ['/buyer/enquiries', 'Enquiries & quotes', FaComments], ['/buyer/profile', 'Profile', FaUser]]
+        : user?.user_type === 'seller'
+            ? [['/cars', 'Marketplace', FaCar], ['/capture', '3D Capture Studio', FaCamera], ['/my-listings', 'My listings', FaList],
+               ['/buyer/saved-cars', 'Saved cars', FaHeart], ['/buyer/alerts', 'Saved alerts', FaBell],
+               ['/buyer/enquiries', 'Enquiries & quotes', FaComments], ['/buyer/profile', 'Profile', FaUser]]
+            : user?.user_type === 'dealer'
+                ? [['/dealer/dashboard', 'Dealer dashboard', FaThLarge], ['/capture', '3D Capture Studio', FaCamera], ['/dealer/offers', 'Offers', FaTags],
+                   ['/dealer/leads', 'Leads', FaInbox], ['/dealer/profile', 'Dealership', FaStore]]
+                : user?.user_type === 'admin'
+                    ? [['/admin/dashboard', 'Admin console', FaShieldAlt], ['/admin/dealers', 'Dealerships', FaStore], ['/admin/moderation', 'Disputes & reports', FaList], ['/admin/audit', 'Audit log', FaThLarge]]
+                    : [['/cars', 'Marketplace', FaCar], ['/capture', '3D Capture Studio', FaCamera], ['/buyer/profile', 'Profile', FaUser]];
 
     const renderLink = ({ to, label, route }) => (route
         ? <NavLink key={to} to={to} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>{label}</NavLink>
@@ -61,7 +67,7 @@ function Navbar() {
     return (
         <nav className={`navbar${scrolled ? ' scrolled' : ''}`} aria-label="Main">
             <div className="nav-container">
-                <Link to="/" className="nav-logo" aria-label="DriveDeal home">
+                <Link to="/" className="nav-logo" aria-label="AutoLens home">
                     <BrandWordmark />
                 </Link>
 

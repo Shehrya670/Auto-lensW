@@ -2,18 +2,35 @@
  * Shared PostgreSQL connection pool.
  * Import this singleton instead of creating a new Pool in each file.
  */
+const path = require('path');
 const { Pool } = require('pg');
-require('dotenv').config();
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 
 const isProduction = process.env.NODE_ENV === 'production';
-const connectionTimeoutMillis = parseInt(process.env.DB_CONNECTION_TIMEOUT_MS || '5000', 10);
+const hasDatabaseUrl = Boolean(process.env.DATABASE_URL);
+const connectionTimeoutMillis = parseInt(
+    process.env.DB_CONNECTION_TIMEOUT_MS || (hasDatabaseUrl ? '15000' : '5000'),
+    10
+);
 const idleTimeoutMillis = parseInt(process.env.DB_IDLE_TIMEOUT_MS || '30000', 10);
 const max = parseInt(process.env.DB_MAX_POOL_SIZE || '10', 10);
 
-const poolConfig = process.env.DATABASE_URL
+const urlRequiresSsl =
+    hasDatabaseUrl &&
+    (/sslmode=(require|verify-ca|verify-full)/i.test(process.env.DATABASE_URL) ||
+        /neon\.tech/i.test(process.env.DATABASE_URL));
+
+const useSslForUrl =
+    process.env.DB_SSL === 'false'
+        ? false
+        : process.env.DB_SSL === 'true' || isProduction || urlRequiresSsl
+            ? { rejectUnauthorized: false }
+            : false;
+
+const poolConfig = hasDatabaseUrl
     ? {
         connectionString: process.env.DATABASE_URL,
-        ssl: process.env.DB_SSL === 'false' ? false : (isProduction ? { rejectUnauthorized: false } : false),
+        ssl: useSslForUrl,
         connectionTimeoutMillis,
         idleTimeoutMillis,
         max,

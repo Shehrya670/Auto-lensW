@@ -1,10 +1,11 @@
 import React from 'react';
-import { FaThLarge, FaHeart, FaComments, FaUser } from 'react-icons/fa';
+import { FaCar, FaHeart, FaComments, FaUser, FaBell } from 'react-icons/fa';
 import AccountLayout from '../account/AccountLayout';
 
 const LINKS = [
-    ['/buyer/dashboard', 'Overview', FaThLarge],
+    ['/cars', 'Marketplace', FaCar],
     ['/buyer/saved-cars', 'Saved cars', FaHeart],
+    ['/buyer/alerts', 'Saved alerts', FaBell],
     ['/buyer/enquiries', 'Enquiries', FaComments],
     ['/buyer/profile', 'Profile', FaUser],
 ];

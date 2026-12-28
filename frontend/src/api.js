@@ -22,6 +22,9 @@ if (isProduction && !configuredApiUrl) {
     console.warn('REACT_APP_API_URL is not set; frontend will call same-origin /api');
 }
 
+const AUTH_PAGES = ['/login', '/admin/login', '/signup', '/forgot-password', '/reset-password'];
+const AUTH_API_PREFIXES = ['/auth/login', '/auth/admin/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/me'];
+
 // Helper: only use localStorage token if rememberMe was checked
 const getToken = () => {
     const sessionTok = sessionStorage.getItem('token');
@@ -45,14 +48,24 @@ api.interceptors.request.use((config) => {
     return config;
 });
 
-// On 401, clear stored token (session expired)
+// On 401 from protected app endpoints, clear stored token and send user to /login.
+// Never redirect during explicit auth calls or while already on an auth page.
 api.interceptors.response.use(
     (response) => response,
     (error) => {
         if (error.response?.status === 401) {
-            clearToken();
-            if (!window.location.pathname.includes('/login')) {
-                window.location.href = '/login';
+            const reqUrl = String(error.config?.url || '');
+            const isAuthRequest = AUTH_API_PREFIXES.some((p) => reqUrl.includes(p));
+            const currentPath = window.location.pathname || '';
+            const isOnAuthPage = AUTH_PAGES.some((p) => currentPath === p || currentPath.startsWith(`${p}/`));
+
+            if (!isAuthRequest) {
+                clearToken();
+                if (!isOnAuthPage) {
+                    const next = encodeURIComponent(currentPath + (window.location.search || ''));
+                    const loginBase = currentPath.startsWith('/admin') ? '/admin/login' : '/login';
+                    window.location.href = `${loginBase}?redirect=${next}`;
+                }
             }
         }
         return Promise.reject(error);

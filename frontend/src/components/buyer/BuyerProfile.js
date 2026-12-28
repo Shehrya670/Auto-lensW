@@ -13,6 +13,7 @@ function BuyerProfile() {
     const [form, setForm] = useState({
         name: user?.name || '',
         phone: user?.phone || '',
+        whatsapp_number: user?.whatsapp_number || '',
         city: user?.city || '',
         budget_max: user?.budget_max ?? '',
         preferred_brands: user?.preferred_brands || [],
@@ -38,6 +39,7 @@ function BuyerProfile() {
         const e = {};
         if (form.name.trim().length < 2) e.name = 'Name must be at least 2 characters.';
         if (form.phone.trim() && !PHONE_RE.test(form.phone.trim())) e.phone = 'Enter a valid phone number, e.g. +92 300 1234567.';
+        if (form.whatsapp_number.trim() && !PHONE_RE.test(form.whatsapp_number.trim())) e.whatsapp_number = 'Enter a valid WhatsApp number, e.g. +92 300 1234567.';
         if (form.budget_max !== '' && (!/^\d+$/.test(String(form.budget_max)) || Number(form.budget_max) > 1e11)) e.budget_max = 'Enter your budget in whole rupees.';
         if (form.preferred_brands.length > 10) e.preferred_brands = 'Choose up to 10 brands.';
         return e;
@@ -48,13 +50,17 @@ function BuyerProfile() {
         const e = validate();
         if (Object.keys(e).length) { setErrors(e); return; }
         setSaving(true);
-        const result = await updateProfile({
+        const payload = {
             name: form.name.trim(),
-            phone: form.phone.trim() ? form.phone.trim().replace(/[ -]/g, '') : undefined,
+            phone: form.phone.trim() ? form.phone.trim().replace(/[ -]/g, '') : (user?.phone ? '' : undefined),
             city: form.city || null,
             budget_max: form.budget_max === '' ? null : Number(form.budget_max),
             preferred_brands: form.preferred_brands,
-        });
+        };
+        if (form.whatsapp_number.trim() || user?.whatsapp_number) {
+            payload.whatsapp_number = form.whatsapp_number.trim() ? form.whatsapp_number.trim().replace(/[ -]/g, '') : '';
+        }
+        const result = await updateProfile(payload);
         setSaving(false);
         if (result.success) toast.success('Profile saved');
         else setErrors({ general: result.error || 'Your profile could not be saved.' });
@@ -83,6 +89,12 @@ function BuyerProfile() {
                         <input id="p-phone" type="tel" className={`form-input${errors.phone ? ' error' : ''}`} value={form.phone}
                             onChange={(e) => set('phone', e.target.value)} placeholder="+92 300 1234567" aria-invalid={!!errors.phone} />
                         {errors.phone && <span className="error-text">{errors.phone}</span>}
+                    </div>
+                    <div className="form-group">
+                        <label className="form-label" htmlFor="p-whatsapp">WhatsApp number (optional)</label>
+                        <input id="p-whatsapp" type="tel" className={`form-input${errors.whatsapp_number ? ' error' : ''}`} value={form.whatsapp_number}
+                            onChange={(e) => set('whatsapp_number', e.target.value)} placeholder="+92 300 1234567" aria-invalid={!!errors.whatsapp_number} />
+                        {errors.whatsapp_number && <span className="error-text">{errors.whatsapp_number}</span>}
                     </div>
                 </div>
 

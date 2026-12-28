@@ -160,5 +160,6 @@ router.get('/analytics', async (req, res) => {
 router.use('/inventory', require('./dealerInventory'));
 router.use('/offers', require('./dealerOffers'));
 router.use('/leads', require('./dealerLeads'));
+router.use('/', require('./dealerSaas'));
 
 module.exports = router;

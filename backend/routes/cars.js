@@ -92,6 +92,43 @@ router.get('/search', async (req, res) => {
     }
 });
 
+// ─── GET /api/cars/user/mine — current user's listings ───────────────────────
+router.get('/user/mine', authMiddleware, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT c.*,
+                    (SELECT image_url FROM car_images WHERE car_id = c.id AND is_primary = true LIMIT 1) AS primary_image
+             FROM cars c
+             WHERE c.user_id = $1
+             ORDER BY c.created_at DESC`,
+            [req.user.id]
+        );
+        res.json({ success: true, count: result.rows.length, cars: result.rows });
+    } catch (err) {
+        console.error('GET /api/cars/user/mine error:', err.message);
+        res.status(500).json({ success: false, error: 'Server error' });
+    }
+});
+
+// ─── GET /api/cars/recommendations — recent listings ────────────────────────
+router.get('/recommendations', async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT c.*, u.name AS seller_name,
+                    (SELECT image_url FROM car_images WHERE car_id = c.id AND is_primary = true LIMIT 1) AS primary_image
+             FROM cars c
+             JOIN users u ON c.user_id = u.id
+             WHERE c.status = 'available'
+             ORDER BY c.created_at DESC
+             LIMIT 6`
+        );
+        res.json({ success: true, recommendations: result.rows });
+    } catch (err) {
+        console.error('GET /api/cars/recommendations error:', err.message);
+        res.status(500).json({ success: false, error: 'Server error' });
+    }
+});
+
 // ─── GET /api/cars/:id — single car with images ───────────────────────────────
 router.get('/:id', async (req, res) => {
     try {
@@ -258,43 +295,6 @@ router.delete('/:id', authMiddleware, async (req, res) => {
         res.json({ success: true, message: 'Listing deleted' });
     } catch (err) {
         console.error('DELETE /api/cars/:id error:', err.message);
-        res.status(500).json({ success: false, error: 'Server error' });
-    }
-});
-
-// ─── GET /api/cars/user/mine — current user's listings ───────────────────────
-router.get('/user/mine', authMiddleware, async (req, res) => {
-    try {
-        const result = await pool.query(
-            `SELECT c.*,
-                    (SELECT image_url FROM car_images WHERE car_id = c.id AND is_primary = true LIMIT 1) AS primary_image
-             FROM cars c
-             WHERE c.user_id = $1
-             ORDER BY c.created_at DESC`,
-            [req.user.id]
-        );
-        res.json({ success: true, count: result.rows.length, cars: result.rows });
-    } catch (err) {
-        console.error('GET /api/cars/user/mine error:', err.message);
-        res.status(500).json({ success: false, error: 'Server error' });
-    }
-});
-
-// ─── GET /api/cars/recommendations — recent listings ────────────────────────
-router.get('/recommendations', async (req, res) => {
-    try {
-        const result = await pool.query(
-            `SELECT c.*, u.name AS seller_name,
-                    (SELECT image_url FROM car_images WHERE car_id = c.id AND is_primary = true LIMIT 1) AS primary_image
-             FROM cars c
-             JOIN users u ON c.user_id = u.id
-             WHERE c.status = 'available'
-             ORDER BY c.created_at DESC
-             LIMIT 6`
-        );
-        res.json({ success: true, recommendations: result.rows });
-    } catch (err) {
-        console.error('GET /api/cars/recommendations error:', err.message);
         res.status(500).json({ success: false, error: 'Server error' });
     }
 });
