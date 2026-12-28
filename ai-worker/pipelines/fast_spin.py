@@ -79,6 +79,23 @@ def select_balanced_keyframes(
     return selected
 
 
+def reduce_window_glare_rgb(image_rgb: np.ndarray, clip_limit: float = 2.0) -> np.ndarray:
+    """
+    Window glare & reflection reduction filter (FR-PIPE-06 / Spyne.ai standard).
+    Compresses clipped showroom tube-light highlights in HSV luminance via CLAHE
+    while preserving paint hue and saturation. Gracefully no-ops if OpenCV missing.
+    """
+    if cv2 is None or image_rgb is None or image_rgb.size == 0:
+        return image_rgb
+    hsv = cv2.cvtColor(image_rgb, cv2.COLOR_RGB2HSV)
+    v = hsv[:, :, 2]
+    # Softly clamp specular glare spikes above 245 before local contrast normalization
+    v_clamped = np.where(v > 245, 240 + ((v.astype(np.float32) - 240) * 0.35), v).astype(np.uint8)
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(8, 8))
+    hsv[:, :, 2] = clahe.apply(v_clamped)
+    return cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)
+
+
 def apply_plate_privacy_pil(
     image: Image.Image,
     plate_quads: Optional[List[List[Tuple[float, float]]]] = None,

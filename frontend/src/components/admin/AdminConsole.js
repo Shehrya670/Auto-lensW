@@ -17,6 +17,10 @@ function AdminConsole({ section = 'dashboard' }) {
     const [brands, setBrands] = useState([]);
     const [taxSchedules, setTaxSchedules] = useState([]);
     const [auditEntries, setAuditEntries] = useState([]);
+    const [kpis, setKpis] = useState(null);
+    const [kycRows, setKycRows] = useState([]);
+    const [freeLaunch, setFreeLaunch] = useState(true);
+    const [financePresets, setFinancePresets] = useState([]);
     const [notesMap, setNotesMap] = useState({});
     const [newBrand, setNewBrand] = useState({ name: '', country: '' });
     const [error, setError] = useState('');
@@ -27,6 +31,13 @@ function AdminConsole({ section = 'dashboard' }) {
             if (section === 'dashboard' || section === 'moderation') {
                 const res = await api.get('/admin/overview');
                 setOverview(res.data);
+                if (section === 'dashboard') {
+                    Promise.resolve(api.get('/admin/kpis')).then((r) => setKpis(r?.data?.kpis || null)).catch(() => {});
+                    Promise.resolve(api.get('/admin/kyc')).then((r) => setKycRows(r?.data?.submissions || [])).catch(() => {});
+                    Promise.resolve(api.get('/admin/settings/free-launch')).then((r) => {
+                        if (typeof r?.data?.free_launch_mode === 'boolean') setFreeLaunch(r.data.free_launch_mode);
+                    }).catch(() => {});
+                }
             }
             if (section === 'dealers') {
                 const res = await api.get('/admin/dealers');
@@ -43,6 +54,7 @@ function AdminConsole({ section = 'dashboard' }) {
                 ]);
                 setBrands(bRes.data.brands || []);
                 setTaxSchedules(tRes.data.schedules || []);
+                Promise.resolve(api.get('/admin/finance-presets')).then((r) => setFinancePresets(r?.data?.presets || [])).catch(() => {});
             }
             if (section === 'audit') {
                 const res = await api.get('/admin/audit?page=1&limit=30');
@@ -126,6 +138,42 @@ function AdminConsole({ section = 'dashboard' }) {
         }
     };
 
+    const handleDownloadMlExport = async () => {
+        try {
+            const res = await api.get('/admin/ml-export');
+            const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `autolens-active-learning-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            toast.success('Active-learning JSON exported');
+        } catch (err) {
+            setError(err.response?.data?.error || 'Could not export ML dataset.');
+        }
+    };
+
+    const handleToggleFreeLaunch = async () => {
+        try {
+            const res = await api.put('/admin/settings/free-launch', { enabled: !freeLaunch });
+            setFreeLaunch(res.data.free_launch_mode);
+            toast.success(`Free Launch Mode ${res.data.free_launch_mode ? 'ENABLED' : 'DISABLED'}`);
+        } catch (err) {
+            setError(err.response?.data?.error || 'Could not update setting.');
+        }
+    };
+
+    const handleReviewKyc = async (id, decision) => {
+        try {
+            await api.post(`/admin/kyc/${id}/review`, { decision });
+            toast.success(`KYC marked ${decision}`);
+            loadSection();
+        } catch (err) {
+            setError(err.response?.data?.error || 'Could not review KYC submission.');
+        }
+    };
+
     const TITLES = {
         dashboard: ['Needs Attention Queue', 'Prioritized dealership approvals, verification flags, CV disputes, and buyer reports.'],
         dealers: ['Dealership Moderation', 'Approve, reject, suspend, or revoke showroom verification with mandatory audit notes.'],
@@ -149,6 +197,55 @@ function AdminConsole({ section = 'dashboard' }) {
                         <div className="stat-tile static"><span className="stat-num">{overview.counts?.open_disputes ?? 0}</span><span className="stat-label">Open CV Disputes</span></div>
                         <div className="stat-tile static"><span className="stat-num">{overview.counts?.open_reports ?? 0}</span><span className="stat-label">Buyer Reports</span></div>
                     </div>
+
+                    {kpis && (
+                        <section className="capture-card" style={{ marginTop: '1.25rem' }}>
+                            <div className="capture-step-head">
+                                <h2>Platform Fraud &amp; MLOps KPIs</h2>
+                                <div className="capture-controls-row">
+                                    <button type="button" className="btn btn-outline btn-sm" onClick={handleToggleFreeLaunch}>
+                                        Free Launch: {freeLaunch ? 'ON' : 'OFF'}
+                                    </button>
+                                    <button type="button" className="btn btn-primary btn-sm" onClick={handleDownloadMlExport}>
+                                        Export Active-Learning ML JSON
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="stat-tiles" style={{ marginTop: '0.75rem' }}>
+                                <div className="stat-tile static"><span className="stat-num">{kpis.verified_ratio_pct}%</span><span className="stat-label">Verified Live Ratio</span></div>
+                                <div className="stat-tile static"><span className="stat-num">{kpis.avg_sla_sec}s</span><span className="stat-label">Avg Pipeline SLA</span></div>
+                                <div className="stat-tile static"><span className="stat-num">{kpis.fallback_ratio_pct}%</span><span className="stat-label">360° Fallback Rate</span></div>
+                                <div className="stat-tile static"><span className="stat-num">{kpis.pending_kyc ?? 0}</span><span className="stat-label">Pending Seller KYC</span></div>
+                            </div>
+                        </section>
+                    )}
+
+                    {kycRows.length > 0 && (
+                        <section className="capture-card" style={{ marginTop: '1.25rem' }}>
+                            <h2>Pending Seller Identity KYC ({kycRows.filter((k) => k.status === 'pending').length})</h2>
+                            <table className="data-table" style={{ marginTop: '0.6rem' }}>
+                                <thead><tr><th>Account</th><th>Name on CNIC</th><th>Masked CNIC</th><th>Status</th><th>Actions</th></tr></thead>
+                                <tbody>
+                                    {kycRows.map((k) => (
+                                        <tr key={k.id}>
+                                            <td>{k.account_name} ({k.email})</td>
+                                            <td>{k.full_name_on_cnic}</td>
+                                            <td><code>{k.cnic_masked}</code></td>
+                                            <td>{k.status}</td>
+                                            <td style={{ display: 'flex', gap: '0.35rem' }}>
+                                                {k.status === 'pending' && (
+                                                    <>
+                                                        <button type="button" className="btn btn-primary btn-sm" onClick={() => handleReviewKyc(k.id, 'verified')}>Approve</button>
+                                                        <button type="button" className="btn btn-outline btn-sm" onClick={() => handleReviewKyc(k.id, 'rejected')}>Reject</button>
+                                                    </>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </section>
+                    )}
 
                     <section className="capture-card" style={{ marginTop: '1.25rem' }}>
                         <h2><FaStore aria-hidden="true" /> Pending Dealership Verifications ({overview.queue?.pending_dealers?.length || 0})</h2>
@@ -258,6 +355,26 @@ function AdminConsole({ section = 'dashboard' }) {
                             </table>
                         ) : <p className="capture-hint">No open buyer reports.</p>}
                     </section>
+
+                    {financePresets.length > 0 && (
+                        <section className="capture-card">
+                            <h2>Financing Rate Presets ({financePresets.length})</h2>
+                            <table className="data-table">
+                                <thead><tr><th>Bank / Plan</th><th>Type</th><th>Annual Rate %</th><th>Min Down %</th><th>Max Tenure</th></tr></thead>
+                                <tbody>
+                                    {financePresets.map((fp) => (
+                                        <tr key={fp.id}>
+                                            <td>{fp.bank_label}</td>
+                                            <td>{fp.financing_type}</td>
+                                            <td>{fp.annual_rate_pct}%</td>
+                                            <td>{fp.min_down_pct}%</td>
+                                            <td>{fp.max_tenure_yrs} yrs</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </section>
+                    )}
                 </div>
             )}
 
@@ -303,6 +420,26 @@ function AdminConsole({ section = 'dashboard' }) {
                             </tbody>
                         </table>
                     </section>
+
+                    {financePresets.length > 0 && (
+                        <section className="capture-card">
+                            <h2>Financing Rate Presets ({financePresets.length})</h2>
+                            <table className="data-table">
+                                <thead><tr><th>Bank / Plan</th><th>Type</th><th>Annual Rate %</th><th>Min Down %</th><th>Max Tenure</th></tr></thead>
+                                <tbody>
+                                    {financePresets.map((fp) => (
+                                        <tr key={fp.id}>
+                                            <td>{fp.bank_label}</td>
+                                            <td>{fp.financing_type}</td>
+                                            <td>{fp.annual_rate_pct}%</td>
+                                            <td>{fp.min_down_pct}%</td>
+                                            <td>{fp.max_tenure_yrs} yrs</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </section>
+                    )}
                 </div>
             )}
 

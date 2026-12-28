@@ -523,4 +523,154 @@ router.get(
     }
 );
 
+// ── 7. Admin MLOps KPI Dashboard, Active-Learning Export, KYC & Settings ─────
+router.get('/kpis', async (_req, res) => {
+    const [kpiRes, telRes] = await Promise.all([
+        pool.query(`
+            SELECT
+              (SELECT COUNT(*)::int FROM vehicles_3d WHERE status = 'published') AS live_3d_cars,
+              (SELECT COUNT(*)::int FROM vehicles_3d WHERE status = 'published' AND verification_status = 'verified') AS verified_live_cars,
+              (SELECT COUNT(*)::int FROM vehicles_3d WHERE verification_status = 'flagged') AS flagged_cars,
+              (SELECT COUNT(*)::int FROM seller_kyc_submissions WHERE status = 'pending') AS pending_kyc,
+              (SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (updated_at - created_at))), 0)::int FROM processing_jobs WHERE status = 'completed') AS avg_sla_sec
+        `),
+        pool.query(`
+            SELECT
+              COUNT(*) FILTER (WHERE event_type = 'mode_3d_loaded')::int AS mode_3d_loaded,
+              COUNT(*) FILTER (WHERE event_type = 'mode_3d_fallback')::int AS mode_3d_fallback
+            FROM vehicle_telemetry_events
+        `).catch(() => ({ rows: [{ mode_3d_loaded: 0, mode_3d_fallback: 0 }] })),
+    ]);
+    const k = kpiRes.rows[0] || {};
+    const t = telRes.rows[0] || {};
+    const live = Number(k.live_3d_cars || 0);
+    const verPct = live > 0 ? Math.round((Number(k.verified_live_cars || 0) / live) * 100) : 0;
+    const total3d = Number(t.mode_3d_loaded || 0) + Number(t.mode_3d_fallback || 0);
+    const fallbackPct = total3d > 0 ? Math.round((Number(t.mode_3d_fallback || 0) / total3d) * 100) : 0;
+
+    return res.json({
+        success: true,
+        kpis: {
+            ...k,
+            verified_ratio_pct: verPct,
+            mode_3d_loaded: Number(t.mode_3d_loaded || 0),
+            mode_3d_fallback: Number(t.mode_3d_fallback || 0),
+            fallback_ratio_pct: fallbackPct,
+        },
+    });
+});
+
+router.get('/ml-export', async (req, res) => {
+    const [disputesRes, trimsRes] = await Promise.all([
+        pool.query(
+            `SELECT dd.id, dd.defect_id, dd.vehicle_id, dd.status AS label_decision, dd.resolution_notes,
+                    d.panel_zone, d.defect_type, d.severity, d.confidence, d.frame_angle, d.x_pct, d.y_pct
+             FROM defect_disputes dd
+             JOIN vehicle_defects d ON d.id = dd.defect_id
+             WHERE dd.status IN ('upheld', 'removed')
+             ORDER BY dd.resolved_at DESC NULLS LAST LIMIT 500`
+        ),
+        pool.query(
+            `SELECT id AS vehicle_id, make, model, variant_name, model_year, cv_predicted_variant, cv_trim_confidence, trim_verification_status
+             FROM vehicles_3d WHERE cv_predicted_variant IS NOT NULL LIMIT 500`
+        ),
+    ]);
+    await audit(req.user.id, 'admin.ml_export_downloaded', 'ml_dataset', 0, {
+        disputes: disputesRes.rows.length,
+        trims: trimsRes.rows.length,
+    });
+    return res.json({
+        success: true,
+        exported_at: new Date().toISOString(),
+        schema_version: 'autolens-active-learning-v1',
+        defect_disputes: disputesRes.rows,
+        trim_records: trimsRes.rows,
+    });
+});
+
+router.get('/kyc', async (_req, res) => {
+    const { rows } = await pool.query(
+        `SELECT k.id, k.user_id, u.name AS account_name, u.email, k.cnic_masked, k.full_name_on_cnic, k.status, k.admin_notes, k.created_at
+         FROM seller_kyc_submissions k
+         JOIN users u ON u.id = k.user_id
+         ORDER BY (k.status = 'pending') DESC, k.created_at ASC LIMIT 100`
+    );
+    return res.json({ success: true, submissions: rows });
+});
+
+router.post(
+    '/kyc/:id/review',
+    [
+        param('id').isInt({ min: 1 }).toInt(),
+        body('decision').isIn(['verified', 'rejected']),
+        body('notes').optional({ values: 'falsy' }).isString().trim().isLength({ max: 500 }),
+    ],
+    validate,
+    async (req, res) => {
+        const { rows } = await pool.query(
+            `UPDATE seller_kyc_submissions
+             SET status = $1, admin_notes = $2, reviewed_by = $3, reviewed_at = now()
+             WHERE id = $4
+             RETURNING id, user_id, full_name_on_cnic, cnic_masked, status`,
+            [req.valid.decision, req.valid.notes || null, req.user.id, req.valid.id]
+        );
+        if (!rows.length) return res.status(404).json({ success: false, error: 'KYC submission not found' });
+        const sub = rows[0];
+        await pool.query('UPDATE users SET kyc_status = $1 WHERE id = $2', [req.valid.decision, sub.user_id]);
+        await notify(
+            sub.user_id,
+            `Identity Verification ${req.valid.decision === 'verified' ? 'Approved' : 'Updated'}`,
+            req.valid.decision === 'verified'
+                ? 'Your account now carries the ID-Verified Seller badge.'
+                : `KYC review update: ${req.valid.notes || 'Please re-submit clearer details.'}`,
+            '/buyer/profile'
+        );
+        await audit(req.user.id, `admin.kyc_${req.valid.decision}`, 'user', sub.user_id, { kyc_id: sub.id });
+        return res.json({ success: true, submission: sub });
+    }
+);
+
+router.get('/settings/free-launch', async (_req, res) => {
+    const { rows } = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'free_launch_mode'");
+    const enabled = rows[0]?.setting_value?.enabled !== false;
+    return res.json({ success: true, free_launch_mode: enabled });
+});
+
+router.put('/settings/free-launch', [body('enabled').isBoolean().toBoolean()], validate, async (req, res) => {
+    await pool.query(
+        `INSERT INTO platform_settings (setting_key, setting_value, updated_by, updated_at)
+         VALUES ('free_launch_mode', $1::jsonb, $2, now())
+         ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+        [JSON.stringify({ enabled: req.valid.enabled }), req.user.id]
+    );
+    process.env.FREE_LAUNCH_MODE = String(req.valid.enabled);
+    await audit(req.user.id, 'admin.free_launch_toggled', 'platform_settings', 0, { enabled: req.valid.enabled });
+    return res.json({ success: true, free_launch_mode: req.valid.enabled });
+});
+
+router.get('/finance-presets', async (_req, res) => {
+    const { rows } = await pool.query('SELECT * FROM finance_rate_presets ORDER BY id ASC');
+    return res.json({ success: true, presets: rows });
+});
+
+router.post(
+    '/finance-presets',
+    [
+        body('bank_label').isString().trim().isLength({ min: 2, max: 80 }),
+        body('financing_type').isIn(['conventional', 'islamic_ijarah', 'islamic_murabaha']),
+        body('annual_rate_pct').isFloat({ min: 0, max: 60 }).toFloat(),
+        body('min_down_pct').optional().isInt({ min: 10, max: 70 }).toInt(),
+        body('max_tenure_yrs').optional().isInt({ min: 1, max: 7 }).toInt(),
+    ],
+    validate,
+    async (req, res) => {
+        const { rows: [created] } = await pool.query(
+            `INSERT INTO finance_rate_presets (bank_label, financing_type, annual_rate_pct, min_down_pct, max_tenure_yrs)
+             VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+            [req.valid.bank_label, req.valid.financing_type, req.valid.annual_rate_pct, req.valid.min_down_pct || 20, req.valid.max_tenure_yrs || 7]
+        );
+        return res.status(201).json({ success: true, preset: created });
+    }
+);
+
 module.exports = router;
