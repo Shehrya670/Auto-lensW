@@ -139,7 +139,6 @@ router.post(
         if (dealer.owner_user_id) {
             await notify(
                 dealer.owner_user_id,
-                `dealer_${action}`,
                 `Dealership ${nextStatus}`,
                 `${dealer.business_name} status updated to ${nextStatus}. ${notes || ''}`.trim(),
                 '/dealer/profile'
@@ -245,7 +244,6 @@ router.post(
 
         await notify(
             dispute.seller_user_id,
-            'dispute_resolved',
             `CV Defect Dispute ${req.valid.decision === 'removed' ? 'Approved (Removed)' : 'Upheld'}`,
             req.valid.resolution_notes,
             '/capture'
@@ -504,7 +502,7 @@ router.get(
 
         const countRes = await pool.query(`SELECT COUNT(*)::int AS total FROM audit_logs a ${where}`, params);
         const listRes = await pool.query(
-            `SELECT a.id, a.actor_user_id, u.email AS actor_email, a.action, a.entity_type, a.entity_id, a.meta, a.created_at
+            `SELECT a.id, a.actor_user_id, u.email AS actor_email, a.action, a.entity_type, a.entity_id, a.metadata AS meta, a.created_at
              FROM audit_logs a
              LEFT JOIN users u ON u.id = a.actor_user_id
              ${where}

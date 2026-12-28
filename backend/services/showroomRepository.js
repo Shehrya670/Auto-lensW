@@ -114,12 +114,23 @@ async function listPublicShowrooms(filters = {}) {
     );
 
     const total = countRes.rows[0]?.total || 0;
+    const vehicles = rows.map(mapVehicleRow);
+    // Attach lightweight fair-price tier across loaded comparables (ignores sponsorships)
+    const { computePriceBenchmark } = require('./priceBenchmark');
+    const enriched = vehicles.map((v) => {
+        const bench = computePriceBenchmark({ subjectVehicle: v, comparableVehicles: vehicles });
+        return {
+            ...v,
+            deal_tier: bench.tier || null,
+            deal_label: bench.status === 'benchmarked' ? bench.label : null,
+        };
+    });
     return {
         total,
         page,
         limit,
         total_pages: Math.max(1, Math.ceil(total / limit)),
-        vehicles: rows.map(mapVehicleRow),
+        vehicles: enriched,
     };
 }
 
@@ -297,8 +308,28 @@ async function recordTelemetryEvent({ vehicleId, sessionHash, source, eventType,
     }
 }
 
+async function getComparableVehicles(vehicle) {
+    try {
+        const { rows } = await pool.query(
+            `SELECT id, make, model, model_year, asking_price
+             FROM vehicles_3d
+             WHERE id <> $1
+               AND LOWER(make) = LOWER($2)
+               AND LOWER(model) = LOWER($3)
+               AND model_year BETWEEN $4 - 1 AND $4 + 1
+               AND status IN ('published', 'reserved', 'sold')
+             LIMIT 30`,
+            [vehicle.id, vehicle.make, vehicle.model, Number(vehicle.model_year || 0)]
+        );
+        return rows.map((r) => ({ ...r, asking_price: Number(r.asking_price) }));
+    } catch {
+        return [];
+    }
+}
+
 module.exports = {
     listPublicShowrooms,
+    getComparableVehicles,
     getShowroomVehicleBySlug,
     getSpinFrames,
     getInteriorPanorama,

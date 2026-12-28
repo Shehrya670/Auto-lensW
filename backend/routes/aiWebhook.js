@@ -209,7 +209,6 @@ router.post(
         if (p.status === 'ready' && vehicle.owner_user_id) {
             await notify(
                 vehicle.owner_user_id,
-                'model_3d_ready',
                 'True Free-Orbit 3D Model Ready!',
                 `${vehicle.title} has been upgraded to full interactive 3D Gaussian Splatting while preserving the fast 360° fallback.`,
                 `/car/${vehicle.slug}`

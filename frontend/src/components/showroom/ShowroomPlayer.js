@@ -4,12 +4,13 @@ import {
     FaWhatsapp, FaPhoneAlt, FaShareAlt, FaShieldAlt,
     FaMapMarkerAlt, FaTachometerAlt, FaCog, FaGasPump, FaCalendarAlt,
     FaStar, FaCar, FaEye, FaStore, FaUser, FaInfoCircle,
-    FaHandshake, FaCalendarCheck, FaComments, FaHeart, FaRegHeart, FaExchangeAlt, FaLock,
+    FaHandshake, FaCalendarCheck, FaComments, FaHeart, FaRegHeart, FaExchangeAlt, FaLock, FaFlag,
 } from 'react-icons/fa';
 import api from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useSavedCars } from '../../context/SavedCarsContext';
 import { formatPKR, formatLakh } from '../../lib/format';
+import { recordRecentCar } from '../../lib/recentCars';
 import Dual3DStage from './Dual3DStage';
 import InteriorPanorama from './InteriorPanorama';
 import ShareKitModal from './ShareKitModal';
@@ -23,6 +24,7 @@ import MakeOfferModal from './MakeOfferModal';
 import BookTestDriveModal from './BookTestDriveModal';
 import AiConciergeWidget from './AiConciergeWidget';
 import VehicleHistoryAndInspection from './VehicleHistoryAndInspection';
+import ReportListingModal from './ReportListingModal';
 
 const VERIFY_LABELS = {
     verified: { text: 'AutoLens Verified', cls: 'badge-pistachio' },
@@ -56,6 +58,7 @@ function ShowroomPlayer({ embedMode = false }) {
     const [verifyOpen, setVerifyOpen] = useState(false);
     const [offerOpen, setOfferOpen] = useState(false);
     const [bookingOpen, setBookingOpen] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
     const [chatBusy, setChatBusy] = useState(false);
     const [actionError, setActionError] = useState('');
     const enteredAtRef = useRef(Date.now());
@@ -81,6 +84,7 @@ function ShowroomPlayer({ embedMode = false }) {
                 if (!alive) return;
                 setData(res.data);
                 setStatus('ready');
+                recordRecentCar(slug);
                 api.post(`/showroom/${slug}/telemetry`, { event_type: 'view', source }).catch(() => {});
             })
             .catch((err) => {
@@ -156,7 +160,7 @@ function ShowroomPlayer({ embedMode = false }) {
         );
     }
 
-    const { vehicle, availability, media, model_3d: model3d, hotspots, condition, voiceovers, seller, contact, share, similar } = data;
+    const { vehicle, availability, media, model_3d: model3d, hotspots, condition, voiceovers, seller, contact, price_benchmark: priceBenchmark, share, similar } = data;
     const verifyMeta = VERIFY_LABELS[vehicle.verification_status] || VERIFY_LABELS.unverified;
     const isSaved = savedIds.has(Number(vehicle.id));
 
@@ -230,6 +234,14 @@ function ShowroomPlayer({ embedMode = false }) {
                             )}
                             {vehicle.return_window_days > 0 && (
                                 <span className="badge badge-pistachio">{vehicle.return_window_days}-Day Return</span>
+                            )}
+                            {priceBenchmark?.status === 'benchmarked' && (
+                                <span
+                                    className={`badge ${priceBenchmark.tier === 'great_deal' ? 'badge-pistachio' : priceBenchmark.tier === 'above_market' ? 'badge-danger' : 'badge-tint'}`}
+                                    title={priceBenchmark.explanation}
+                                >
+                                    {priceBenchmark.label}
+                                </span>
                             )}
                             {vehicle.is_demo && <span className="badge badge-tint">DEMO Showroom</span>}
                             {!availability.is_available && (
@@ -486,6 +498,16 @@ function ShowroomPlayer({ embedMode = false }) {
                                 >
                                     <FaShareAlt aria-hidden="true" /> Share 3D Showroom Link
                                 </button>
+                                {!embedMode && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline btn-full"
+                                        onClick={() => setReportOpen(true)}
+                                        style={{ color: '#B42318' }}
+                                    >
+                                        <FaFlag aria-hidden="true" /> Report Suspicious Listing
+                                    </button>
+                                )}
                             </div>
                         </div>
 
@@ -545,7 +567,7 @@ function ShowroomPlayer({ embedMode = false }) {
                 )}
             </div>
 
-            <ShareKitModal open={shareOpen} onClose={() => setShareOpen(false)} share={share} vehicleTitle={vehicle.title} />
+            <ShareKitModal open={shareOpen} onClose={() => setShareOpen(false)} share={share} vehicleTitle={vehicle.title} vehicleSlug={vehicle.slug} />
 
             <VerificationCertificateModal
                 open={verifyOpen}
@@ -557,6 +579,7 @@ function ShowroomPlayer({ embedMode = false }) {
 
             <MakeOfferModal open={offerOpen} onClose={() => setOfferOpen(false)} vehicle={vehicle} />
             <BookTestDriveModal open={bookingOpen} onClose={() => setBookingOpen(false)} vehicle={vehicle} />
+            <ReportListingModal open={reportOpen} onClose={() => setReportOpen(false)} vehicle={vehicle} />
         </div>
     );
 }

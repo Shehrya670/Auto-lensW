@@ -1,5 +1,5 @@
-// Recently viewed cars, kept on this device only (no account needed).
-const KEY = 'dd_recent_cars';
+// Recently viewed 3D cars, stored locally on this device.
+const KEY = 'autolens_recent_cars';
 const MAX = 8;
 
 export function getRecentCars() {
@@ -16,7 +16,7 @@ export function recordRecentCar(slug) {
     try {
         localStorage.setItem(KEY, JSON.stringify([slug, ...getRecentCars().filter((s) => s !== slug)].slice(0, MAX)));
     } catch {
-        // Storage full or disabled — recently viewed is a convenience, so ignore.
+        // Storage unavailable
     }
 }
 

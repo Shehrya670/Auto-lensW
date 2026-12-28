@@ -1,35 +1,12 @@
 import React, { useState } from 'react';
-import { FaCopy, FaCheck, FaWhatsapp, FaCode, FaQrcode } from 'react-icons/fa';
+import { FaCopy, FaCheck, FaDownload, FaWhatsapp, FaCode, FaQrcode } from 'react-icons/fa';
+import api from '../../api';
 import Modal from '../ui/Modal';
 
-/** Deterministic visual QR-style badge SVG for windshield/print preview. */
-function ShowroomQrPreview({ value }) {
-    let hash = 2166136261;
-    for (let i = 0; i < value.length; i += 1) {
-        hash ^= value.charCodeAt(i);
-        hash = Math.imul(hash, 16777619);
-    }
-    const cells = [];
-    for (let r = 0; r < 11; r += 1) {
-        for (let c = 0; c < 11; c += 1) {
-            const isFinder =
-                (r < 3 && c < 3) || (r < 3 && c > 7) || (r > 7 && c < 3);
-            const bit = ((hash >>> ((r * 11 + c) % 29)) ^ (r * 7 + c * 13)) & 1;
-            if (isFinder || bit === 1) {
-                cells.push(<rect key={`${r}-${c}`} x={c * 8 + 6} y={r * 8 + 6} width={7} height={7} rx={1} fill="#183D35" />);
-            }
-        }
-    }
-    return (
-        <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label="Showroom QR preview">
-            <rect width="100" height="100" rx="8" fill="#F7F8F4" stroke="#183D35" strokeWidth="1.5" />
-            {cells}
-        </svg>
-    );
-}
-
-function ShareKitModal({ open, onClose, share, vehicleTitle }) {
+function ShareKitModal({ open, onClose, share, vehicleTitle, vehicleSlug }) {
     const [copiedKey, setCopiedKey] = useState('');
+    const [pdfBusy, setPdfBusy] = useState(false);
+    const [pdfError, setPdfError] = useState('');
 
     if (!open || !share) return null;
 
@@ -42,6 +19,26 @@ function ShareKitModal({ open, onClose, share, vehicleTitle }) {
             setTimeout(() => setCopiedKey(''), 2000);
         } catch {
             setCopiedKey('');
+        }
+    };
+
+    const downloadWindshieldQrPdf = async () => {
+        const target = share.windshield_qr_pdf_url || (vehicleSlug ? `/showroom/${vehicleSlug}/windshield-qr.pdf` : '');
+        if (!target) return;
+        setPdfBusy(true);
+        setPdfError('');
+        try {
+            const res = await api.get(target, { responseType: 'blob' });
+            const blobUrl = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = `AutoLens-Windshield-QR-${vehicleSlug || 'showroom'}.pdf`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+        } catch (err) {
+            setPdfError(err.response?.data?.error || 'Could not download windshield QR PDF.');
+        } finally {
+            setPdfBusy(false);
         }
     };
 
@@ -81,12 +78,34 @@ function ShareKitModal({ open, onClose, share, vehicleTitle }) {
                 </div>
 
                 <div className="share-qr-box">
-                    <ShowroomQrPreview value={share.showroom_url} />
+                    {share.qr_data_url ? (
+                        <img
+                            src={share.qr_data_url}
+                            alt={`Scannable QR code for ${vehicleTitle}`}
+                            width="110"
+                            height="110"
+                            style={{ borderRadius: '8px', border: '1px solid #183D35', flexShrink: 0 }}
+                        />
+                    ) : (
+                        <div style={{ width: 100, height: 100, display: 'grid', placeItems: 'center', borderRadius: 8, background: '#F7F8F4', border: '1px solid #183D35', flexShrink: 0 }}>
+                            <FaQrcode size={42} color="#183D35" aria-hidden="true" />
+                        </div>
+                    )}
                     <div>
-                        <div className="share-qr-title"><FaQrcode aria-hidden="true" /> Windshield / Showroom QR</div>
+                        <div className="share-qr-title"><FaQrcode aria-hidden="true" /> Scannable Windshield / Showroom QR</div>
                         <p className="share-qr-desc">
-                            Walk-in showroom buyers scan this link to inspect the 360° view and verification status straight in their mobile browser.
+                            Walk-in showroom buyers scan this ISO-compliant QR code to open the 360° showroom straight in their mobile camera.
                         </p>
+                        <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            style={{ marginTop: '0.45rem' }}
+                            onClick={downloadWindshieldQrPdf}
+                            disabled={pdfBusy}
+                        >
+                            <FaDownload aria-hidden="true" /> {pdfBusy ? 'Generating PDF…' : 'Print Windshield QR PDF'}
+                        </button>
+                        {pdfError && <p className="error-text" role="alert" style={{ marginTop: '0.35rem' }}>{pdfError}</p>}
                     </div>
                 </div>
 
@@ -107,4 +126,3 @@ function ShareKitModal({ open, onClose, share, vehicleTitle }) {
 }
 
 export default ShareKitModal;
-

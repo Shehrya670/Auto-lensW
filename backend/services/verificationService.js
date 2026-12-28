@@ -317,17 +317,11 @@ function buildCertificateCode(vehicleId) {
     return `AL-${String(vehicleId).padStart(5, '0')}-${suffix}`;
 }
 
-function escapePdfText(str) {
-    return String(str || '')
-        .replace(/[^\x20-\x7E]/g, ' ')
-        .replace(/\\/g, '\\\\')
-        .replace(/\(/g, '\\(')
-        .replace(/\)/g, '\\)');
-}
+const { buildQrPdfOps, escapePdfText } = require('./qrPdfService');
 
 /**
  * Generates a real, spec-compliant single-page PDF 1.4 certificate with a vector-drawn
- * deterministic QR verification pattern (FR-DOC-08) — zero external dependencies.
+ * real ISO-scannable QR code (FR-DOC-08).
  */
 function generateCertificatePdfBuffer(cert) {
     const verifyUrl = cert.verify_url || `${getClientBaseUrl()}/car/${cert.vehicle?.slug || ''}`;
@@ -354,25 +348,7 @@ function generateCertificatePdfBuffer(cert) {
     }
     textOps.push('ET');
 
-    // Deterministic 15x15 QR-style verification matrix encoded from certificate_code + verifyUrl
-    const hash = crypto.createHash('sha256').update(`${cert.certificate_code}|${verifyUrl}`).digest();
-    const qrOps = ['0.09 0.24 0.21 rg']; // Deep Forest #183D35
-    const originX = 430;
-    const originY = 635;
-    const cell = 7;
-    for (let r = 0; r < 15; r += 1) {
-        for (let c = 0; c < 15; c += 1) {
-            const isFinder =
-                (r < 4 && c < 4) ||
-                (r < 4 && c >= 11) ||
-                (r >= 11 && c < 4);
-            const bitIndex = r * 15 + c;
-            const bit = (hash[bitIndex % hash.length] >> (bitIndex % 8)) & 1;
-            if (isFinder || bit) {
-                qrOps.push(`${originX + c * cell} ${originY + (14 - r) * cell} ${cell - 0.5} ${cell - 0.5} re f`);
-            }
-        }
-    }
+    const qrOps = buildQrPdfOps(verifyUrl, { originX: 430, originY: 635, sizePt: 112 });
 
     const contentStream = `${qrOps.join('\n')}\n0 0 0 rg\n${textOps.join('\n')}\n`;
     const objects = [

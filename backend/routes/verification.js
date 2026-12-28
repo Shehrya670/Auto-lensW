@@ -21,6 +21,8 @@ const {
     buildPublicCertificate,
     generateCertificatePdfBuffer,
 } = require('../services/verificationService');
+const { generateWindshieldQrPdfBuffer } = require('../services/qrPdfService');
+const { getClientBaseUrl } = require('../services/emailService');
 
 const verifyRouter = express.Router();
 const vehicleDocsRouter = express.Router();
@@ -280,6 +282,28 @@ showroomCertRouter.get(
         const pdfBuf = generateCertificatePdfBuffer(cert);
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `inline; filename="AutoLens-Certificate-${cert.certificate_code}.pdf"`);
+        return res.status(200).send(pdfBuf);
+    }
+);
+
+showroomCertRouter.get(
+    '/:slug/windshield-qr.pdf',
+    authMiddleware,
+    [param('slug').isString().trim().matches(/^[a-z0-9-]+$/)],
+    validate,
+    async (req, res) => {
+        const { rows } = await pool.query(
+            `SELECT id, slug, title, model_year, city, asking_price, mileage_km, auction_grade, verification_status
+             FROM vehicles_3d
+             WHERE slug = $1 AND status IN ('published', 'reserved', 'sold')`,
+            [req.valid.slug]
+        );
+        if (!rows.length) return res.status(404).json({ success: false, error: 'Showroom not found' });
+        const vehicle = rows[0];
+        const showroomUrl = `${getClientBaseUrl()}/car/${vehicle.slug}?src=direct`;
+        const pdfBuf = generateWindshieldQrPdfBuffer({ vehicle, showroomUrl });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename="AutoLens-Windshield-QR-${vehicle.slug}.pdf"`);
         return res.status(200).send(pdfBuf);
     }
 );

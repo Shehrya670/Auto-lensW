@@ -16,6 +16,8 @@ function CarFinanceCalculator({ vehicleId, askingPrice = 0, fuelType = 'petrol',
     const [ratePct, setRatePct] = useState(17.75);
     const [monthlyKm, setMonthlyKm] = useState(1200);
     const [prequalMsg, setPrequalMsg] = useState('');
+    const [coverageType, setCoverageType] = useState('comprehensive');
+    const [insuranceMsg, setInsuranceMsg] = useState('');
 
     const calc = useMemo(() => {
         const price = Math.max(0, Number(askingPrice) || 0);
@@ -57,6 +59,22 @@ function CarFinanceCalculator({ vehicleId, askingPrice = 0, fuelType = 'petrol',
             setPrequalMsg(res.data?.note || 'Pre-qualification saved (Phase 2 stub).');
         } catch (err) {
             setPrequalMsg(err.response?.data?.error || 'Could not queue pre-qualification.');
+        }
+    };
+
+    const handleInsuranceQuote = async () => {
+        try {
+            const res = await api.post('/stubs/insurance-quote', {
+                vehicle_id: vehicleId || null,
+                vehicle_value: Math.round(Number(askingPrice) || 0),
+                coverage_type: coverageType,
+            });
+            const est = res.data?.estimated_annual_premium_pkr;
+            setInsuranceMsg(
+                `${est ? `Est. ${formatPKR(est)}/yr (${coverageType}). ` : ''}${res.data?.note || 'Stub queued.'}`
+            );
+        } catch (err) {
+            setInsuranceMsg(err.response?.data?.error || 'Could not request insurance quote.');
         }
     };
 
@@ -127,6 +145,18 @@ function CarFinanceCalculator({ vehicleId, askingPrice = 0, fuelType = 'petrol',
                         <span>Est. Monthly Running</span>
                         <strong>{formatPKR(tco.total)}/mo</strong>
                     </div>
+                    <label className="field" style={{ marginTop: '0.5rem' }}>
+                        <span>Insurance / Takaful Coverage</span>
+                        <select value={coverageType} onChange={(e) => setCoverageType(e.target.value)}>
+                            <option value="comprehensive">Comprehensive</option>
+                            <option value="takaful">Islamic Takaful</option>
+                            <option value="third_party">Third-Party Liability</option>
+                        </select>
+                    </label>
+                    <button type="button" className="btn btn-outline btn-sm btn-full" onClick={handleInsuranceQuote}>
+                        Get Insurance / Takaful Quote (Beta)
+                    </button>
+                    {insuranceMsg && <p className="capture-hint" role="status">{insuranceMsg}</p>}
                 </div>
             )}
         </div>

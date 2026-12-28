@@ -1,0 +1,125 @@
+/**
+ * Real ISO-Scannable QR Code & Single-Page PDF 1.4 Generator (Zero native deps).
+ * Uses `qrcode` for standards-compliant QR matrices so iOS/Android cameras scan
+ * Verification Certificates, Windshield QR sheets, and Deal Summary PDFs cleanly.
+ */
+const QRCode = require('qrcode');
+
+function escapePdfText(str) {
+    return String(str || '')
+        .replace(/[^\x20-\x7E]/g, ' ')
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)');
+}
+
+/** Returns PDF vector rectangle draw ops for a real scannable QR code. */
+function buildQrPdfOps(value, { originX = 420, originY = 620, sizePt = 126, colorRgb = '0.09 0.24 0.21' } = {}) {
+    try {
+        const qr = QRCode.create(String(value || 'https://autolens.pk'), { errorCorrectionLevel: 'M' });
+        const count = qr.modules.size;
+        const cell = sizePt / count;
+        const ops = ['1 1 1 rg', `${originX - 4} ${originY - 4} ${sizePt + 8} ${sizePt + 8} re f`, `${colorRgb} rg`];
+        for (let r = 0; r < count; r += 1) {
+            for (let c = 0; c < count; c += 1) {
+                if (qr.modules.get(r, c)) {
+                    const x = (originX + c * cell).toFixed(2);
+                    const y = (originY + (count - 1 - r) * cell).toFixed(2);
+                    const w = (cell + 0.08).toFixed(2);
+                    ops.push(`${x} ${y} ${w} ${w} re f`);
+                }
+            }
+        }
+        return ops;
+    } catch {
+        return [];
+    }
+}
+
+/** Builds a clean single-page PDF 1.4 buffer from lines + optional PDF draw ops. */
+function buildSinglePagePdf({ title, subtitle = '', lines = [], extraOps = [] }) {
+    const textOps = [
+        '0.09 0.24 0.21 rg',
+        'BT', '/F1 18 Tf', '50 755 Td',
+        `(${escapePdfText(title)}) Tj`,
+        'ET',
+    ];
+    let y = 730;
+    if (subtitle) {
+        textOps.push('0.25 0.35 0.31 rg', 'BT', '/F1 11 Tf', `50 ${y} Td`, `(${escapePdfText(subtitle)}) Tj`, 'ET');
+        y -= 24;
+    }
+    textOps.push('0 0 0 rg', 'BT', '/F1 11 Tf', `50 ${y} Td`);
+    for (const line of lines) {
+        textOps.push(`(${escapePdfText(line)}) Tj`, '0 -18 Td');
+    }
+    textOps.push('ET');
+
+    const contentStream = `${extraOps.join('\n')}\n${textOps.join('\n')}\n`;
+    const objects = [
+        '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+        '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+        '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj',
+        `4 0 obj << /Length ${Buffer.byteLength(contentStream, 'utf8')} >> stream\n${contentStream}endstream endobj`,
+        '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    ];
+
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (const obj of objects) {
+        offsets.push(Buffer.byteLength(pdf, 'utf8'));
+        pdf += `${obj}\n`;
+    }
+    const xrefPos = Buffer.byteLength(pdf, 'utf8');
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objects.length; i += 1) {
+        pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+    return Buffer.from(pdf, 'utf8');
+}
+
+async function generateQrDataUrl(value) {
+    try {
+        return await QRCode.toDataURL(String(value || 'https://autolens.pk'), {
+            errorCorrectionLevel: 'M',
+            margin: 1,
+            width: 220,
+            color: { dark: '#183D35', light: '#F7F8F4' },
+        });
+    } catch {
+        return null;
+    }
+}
+
+/** Generates printable showroom windshield QR flyer PDF (FR-3D-09). */
+function generateWindshieldQrPdfBuffer({ vehicle, showroomUrl }) {
+    const price = vehicle.asking_price != null
+        ? `PKR ${Number(vehicle.asking_price).toLocaleString('en-US')}`
+        : 'Price on request';
+    const qrOps = buildQrPdfOps(showroomUrl, { originX: 186, originY: 310, sizePt: 240 });
+    return buildSinglePagePdf({
+        title: 'AUTOLENS 3D SHOWROOM',
+        subtitle: `${vehicle.title} (${vehicle.model_year || ''})`,
+        lines: [
+            `Price: ${price}   |   City: ${vehicle.city || 'Pakistan'}`,
+            `Mileage: ${vehicle.mileage_km != null ? `${Number(vehicle.mileage_km).toLocaleString('en-US')} km` : 'N/A'}   |   Status: ${String(vehicle.verification_status || 'unverified').toUpperCase()}`,
+            vehicle.auction_grade ? `JDM Auction Grade: ${vehicle.auction_grade}` : 'Local / Used Verified 3D Inspection',
+            '----------------------------------------------------------------------',
+            'Scan the QR code below with your phone camera to spin 360,',
+            'inspect exterior condition pins, hear Urdu/English tour & verify docs:',
+            '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '',
+            showroomUrl,
+            'Generated by AutoLens v2.0 — Never send advance token money online.',
+        ],
+        extraOps: qrOps,
+    });
+}
+
+module.exports = {
+    escapePdfText,
+    buildQrPdfOps,
+    buildSinglePagePdf,
+    generateQrDataUrl,
+    generateWindshieldQrPdfBuffer,
+};

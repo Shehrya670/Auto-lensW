@@ -8,6 +8,7 @@ import api from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useSavedCars } from '../../context/SavedCarsContext';
 import { formatPKR } from '../../lib/format';
+import { getRecentCars } from '../../lib/recentCars';
 
 /**
  * Unified Verified 3D Consumer Marketplace (/cars)
@@ -39,6 +40,11 @@ function ShowroomMarketplacePage() {
     const [compareList, setCompareList] = useState([]);
     const [compareOpen, setCompareOpen] = useState(false);
     const [saveMessage, setSaveMessage] = useState('');
+    const recentSlugs = getRecentCars();
+    const recentVehicles = recentSlugs
+        .map((s) => vehicles.find((v) => v.slug === s))
+        .filter(Boolean)
+        .slice(0, 4);
 
     useEffect(() => {
         let alive = true;
@@ -230,6 +236,11 @@ function ShowroomMarketplacePage() {
                                 <div className="similar-body">
                                     <div className="showroom-badges" style={{ marginBottom: '0.35rem' }}>
                                         {car.verification_status === 'verified' && <span className="badge badge-pistachio">Verified</span>}
+                                        {car.deal_label && (
+                                            <span className={`badge ${car.deal_tier === 'great_deal' ? 'badge-pistachio' : car.deal_tier === 'above_market' ? 'badge-danger' : 'badge-tint'}`}>
+                                                {car.deal_label}
+                                            </span>
+                                        )}
                                         {car.auction_grade && <span className="badge badge-forest">Grade {car.auction_grade}</span>}
                                         {Number(car.price_drop_pct) > 0 && <span className="badge badge-danger">-{Number(car.price_drop_pct)}% PRICE DROP</span>}
                                         {car.open_to_exchange && <span className="badge badge-tint">Exchange</span>}
@@ -266,6 +277,27 @@ function ShowroomMarketplacePage() {
                         );
                     })}
                 </div>
+            )}
+
+            {recentVehicles.length > 0 && (
+                <section style={{ marginTop: '2rem' }} aria-label="Recently viewed 3D vehicles">
+                    <h2 style={{ marginBottom: '0.75rem' }}>Continue Inspecting (Recently Viewed)</h2>
+                    <div className="similar-grid">
+                        {recentVehicles.map((car) => (
+                            <Link key={`recent-${car.id}`} to={`/car/${car.slug}?src=marketplace`} className="similar-card">
+                                <div className="similar-thumb">
+                                    {car.hero_image && <img src={car.hero_image} alt={car.title} />}
+                                    <span className="spinner-pill">360°</span>
+                                </div>
+                                <div className="similar-body">
+                                    <h4>{car.title}</h4>
+                                    <div className="similar-price">{formatPKR(car.asking_price)}</div>
+                                    <div className="similar-meta">{car.city}</div>
+                                </div>
+                            </Link>
+                        ))}
+                    </div>
+                </section>
             )}
         </div>
     );

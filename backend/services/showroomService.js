@@ -5,6 +5,8 @@ const repo = require('./showroomRepository');
 const { getClientBaseUrl } = require('./emailService');
 const { CONDITION_DISCLAIMER } = require('./cvService');
 const { buildGroundedVoiceoverScript } = require('./voiceoverService');
+const { computePriceBenchmark } = require('./priceBenchmark');
+const { generateQrDataUrl } = require('./qrPdfService');
 
 const TELEMETRY_SOURCES = ['whatsapp', 'marketplace', 'storefront', 'embed', 'direct'];
 const TELEMETRY_EVENTS = [
@@ -132,7 +134,7 @@ async function getShowroomDetail(slug) {
     const vehicle = await repo.getShowroomVehicleBySlug(slug);
     if (!vehicle) return null;
 
-    const [frames, interior, hotspots, defects, storedVoiceovers, model3d, similar] = await Promise.all([
+    const [frames, interior, hotspots, defects, storedVoiceovers, model3d, similar, comps] = await Promise.all([
         repo.getSpinFrames(vehicle.id),
         repo.getInteriorPanorama(vehicle.id),
         repo.getHotspots(vehicle.id),
@@ -140,6 +142,7 @@ async function getShowroomDetail(slug) {
         repo.getVehicleVoiceovers(vehicle.id),
         repo.getVehicle3DModel(vehicle.id),
         repo.getSimilarVehicles(vehicle, 4),
+        repo.getComparableVehicles ? repo.getComparableVehicles(vehicle) : Promise.resolve([]),
     ]);
 
     repo.incrementViewCount(vehicle.id).catch(() => {});
@@ -157,6 +160,12 @@ async function getShowroomDetail(slug) {
 
     const heroImage = resolvedFrames[0]?.display_url || null;
     const share = buildShareKit(vehicle, heroImage);
+    share.qr_data_url = await generateQrDataUrl(share.showroom_url);
+    share.windshield_qr_pdf_url = `/showroom/${vehicle.slug}/windshield-qr.pdf`;
+    const priceBenchmark = computePriceBenchmark({
+        subjectVehicle: vehicle,
+        comparableVehicles: comps,
+    });
     const availability = buildAvailabilityState(vehicle);
 
     const isDemo = Boolean(vehicle.is_demo || vehicle.dealer_is_demo);
@@ -335,6 +344,7 @@ async function getShowroomDetail(slug) {
             phone_hidden_by_privacy: phonePrivate,
             demo_contact_hidden: isDemo,
         },
+        price_benchmark: priceBenchmark,
         share,
         similar,
     };
