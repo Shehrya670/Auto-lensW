@@ -20,6 +20,16 @@ function MyListings() {
     const [loading, setLoading] = useState(true);
     const [editingId, setEditingId] = useState(null);
     const [editForm, setEditForm] = useState({ asking_price: '', mileage_km: '' });
+    const [socialPack, setSocialPack] = useState(null);
+
+    const openSocialPack = async (id) => {
+        try {
+            const res = await api.get(`/vehicles/${id}/syndication-pack`);
+            setSocialPack(res.data?.pack || null);
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Could not generate syndication pack');
+        }
+    };
 
     useEffect(() => {
         if (!user) { setLoading(false); return; }
@@ -150,6 +160,7 @@ function MyListings() {
                             </div>
                             <div className="listing-actions" style={{ flexWrap: 'wrap' }}>
                                 <Link to={`/car/${v.slug}`} className="action-btn"><FaEye aria-hidden="true" /> Showroom</Link>
+                                <button type="button" className="action-btn" onClick={() => openSocialPack(v.id)}>Social Pack</button>
                                 <button type="button" className="action-btn" onClick={() => startEdit(v)}><FaEdit aria-hidden="true" /> Edit</button>
                                 {v.status !== 'published' && v.status !== 'sold' && (
                                     <button type="button" className="action-btn success" onClick={() => changeStatus(v.id, 'published')}>
@@ -178,6 +189,19 @@ function MyListings() {
                         </article>
                     ))}
                 </div>
+            )}
+
+            {socialPack && (
+                <section className="capture-card" style={{ marginTop: '1.25rem' }} aria-label="1-Click Social Syndication Pack">
+                    <div className="capture-step-head">
+                        <h2>1-Click Social &amp; Classifieds Syndication Pack (Stub)</h2>
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => setSocialPack(null)}>Close</button>
+                    </div>
+                    <p><strong>EN Caption:</strong> {socialPack.caption_en}</p>
+                    <p dir="rtl"><strong>UR Caption:</strong> {socialPack.caption_ur}</p>
+                    <p><strong>OLX / PakWheels Summary:</strong> {socialPack.olx_pakwheels_summary}</p>
+                    <span className="badge badge-tint">Reel Export: {socialPack.reel_job?.status} ({socialPack.reel_job?.format})</span>
+                </section>
             )}
         </div>
     );

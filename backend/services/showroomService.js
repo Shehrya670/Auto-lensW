@@ -321,6 +321,7 @@ async function getShowroomDetail(slug) {
         voiceovers,
         seller: vehicle.dealer_record_id
             ? {
+                  user_id: vehicle.owner_user_id,
                   type: 'dealer',
                   name: vehicle.dealer_name,
                   slug: vehicle.dealer_slug,
@@ -332,6 +333,7 @@ async function getShowroomDetail(slug) {
                   white_label: vehicle.dealer_white_label || null,
               }
             : {
+                  user_id: vehicle.owner_user_id,
                   type: 'individual',
                   name: vehicle.seller_name,
                   city: vehicle.city,

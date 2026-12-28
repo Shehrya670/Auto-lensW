@@ -26,6 +26,38 @@ function DealerTeamAndBranding() {
     });
     const [newMember, setNewMember] = useState({ full_name: '', email: '', role: 'sales_agent', whatsapp_number: '' });
     const [error, setError] = useState('');
+    const [csvMsg, setCsvMsg] = useState('');
+
+    const exportCsv = async () => {
+        setCsvMsg('');
+        try {
+            const res = await api.get('/dealer/inventory/export.csv', { responseType: 'blob' });
+            const url = URL.createObjectURL(new Blob([res.data], { type: 'text/csv' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `autolens-inventory-${dealer.slug}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+            setCsvMsg('Inventory CSV downloaded.');
+        } catch (err) { setError(err.response?.data?.error || 'Could not export CSV.'); }
+    };
+
+    const handleImportCsv = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setCsvMsg('');
+        try {
+            const text = await file.text();
+            const lines = text.split(/\r?\n/).filter(Boolean);
+            const headers = lines[0].split(',').map((h) => h.replace(/"/g, '').trim().toLowerCase());
+            const rows = lines.slice(1).map((ln) => {
+                const cols = ln.split(',').map((c) => c.replace(/^"|"$/g, '').trim());
+                return Object.fromEntries(headers.map((h, i) => [h, cols[i]]));
+            });
+            const res = await api.post('/dealer/inventory/import-csv', { rows });
+            setCsvMsg(`Imported ${res.data?.imported || 0} draft listing(s) from CSV.`);
+        } catch (err) { setError(err.response?.data?.error || 'Could not import CSV.'); }
+    };
 
     const loadAll = async () => {
         try {
@@ -114,6 +146,21 @@ function DealerTeamAndBranding() {
                     </dd>
                 </div>
             </div>
+
+            <section className="capture-card" style={{ marginBottom: '1.25rem' }}>
+                <div className="capture-step-head">
+                    <h2>Bulk CSV Inventory Sync</h2>
+                    <div className="capture-controls-row">
+                        <button type="button" className="btn btn-outline btn-sm" onClick={exportCsv}>Export CSV</button>
+                        <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer', margin: 0 }}>
+                            Import CSV
+                            <input type="file" accept=".csv,text/csv" style={{ display: 'none' }} onChange={handleImportCsv} />
+                        </label>
+                    </div>
+                </div>
+                <p className="capture-hint">Columns supported: make, model, variant_name, model_year, city, asking_price, mileage_km. Imported units start as drafts awaiting 3D capture.</p>
+                {csvMsg && <div className="alert alert-success" role="status">{csvMsg}</div>}
+            </section>
 
             <section className="capture-card" style={{ marginBottom: '1.25rem' }}>
                 <h2><FaUsers aria-hidden="true" /> Dealership Team Seats</h2>

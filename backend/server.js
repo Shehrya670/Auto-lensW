@@ -81,13 +81,23 @@ const {
     accountSecurityRouter,
     scaleStubsRouter,
 } = require('./routes/v2EdgeAndScale');
+const {
+    authExtRouter,
+    stolenCheckRouter,
+    trustRouter,
+    dealerToolsRouter,
+    syndicationRouter,
+} = require('./routes/v2TrustAuthB2B');
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/auth', accountSecurityRouter);
+app.use('/api/auth', authExtRouter);
 app.use('/api/taxonomy', require('./routes/taxonomy'));
 
 // ── Public Utilities (JDM Chassis Lookup & WhatsApp /og Preview Only) ────────
 app.use('/api/verify', verifyRouter);
+app.use('/api/verify', stolenCheckRouter);
+app.use('/api', trustRouter);
 app.use('/api/tax-schedules', taxRouter);
 app.use('/api/finance', financeRouter);
 app.use('/api/valuation', valuationRouter);
@@ -102,6 +112,7 @@ app.use('/api/vehicles', require('./routes/condition'));
 app.use('/api/vehicles', require('./routes/voiceover'));
 app.use('/api/vehicles', vehicleDocsRouter);
 app.use('/api/vehicles', reportRouter);
+app.use('/api/vehicles', syndicationRouter);
 app.use('/api/vehicles', require('./routes/vehicles'));
 app.use('/api/v2/vehicles', historyAndInspectionRouter);
 app.use('/api/uploads', require('./routes/uploads'));
@@ -116,6 +127,7 @@ app.use('/api/deals', checklistRouter);
 // ── B2B Dealer Portal, Storefronts, Admin Console & Notifications ────────────
 app.use('/api/dealers', storefrontRouter);
 app.use('/api/dealers', dealerReviewsRouter);
+app.use('/api/dealer', dealerToolsRouter);
 app.use('/api/dealer', require('./routes/dealer'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/notifications', require('./routes/notifications'));

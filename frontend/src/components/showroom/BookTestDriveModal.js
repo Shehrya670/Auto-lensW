@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FaCalendarCheck } from 'react-icons/fa';
 import api from '../../api';
 import Modal from '../ui/Modal';
@@ -11,9 +11,19 @@ function BookTestDriveModal({ open, onClose, vehicle }) {
     const [preferredDate, setPreferredDate] = useState(tomorrow);
     const [preferredSlot, setPreferredSlot] = useState('11:00 AM – 12:00 PM');
     const [locationNote, setLocationNote] = useState('');
+    const [safeSpots, setSafeSpots] = useState([]);
     const [busy, setBusy] = useState(false);
     const [doneMsg, setDoneMsg] = useState('');
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        if (!open || !vehicle?.city) return undefined;
+        let alive = true;
+        api.get('/safe-spots', { params: { city: vehicle.city } })
+            .then((r) => { if (alive) setSafeSpots(r.data?.spots || []); })
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [open, vehicle?.city]);
 
     if (!open || !vehicle) return null;
 
@@ -76,6 +86,19 @@ function BookTestDriveModal({ open, onClose, vehicle }) {
                                 <option>6:00 PM – 7:00 PM</option>
                             </select>
                         </label>
+                        {safeSpots.length > 0 && (
+                            <label className="field">
+                                <span>Verified Safe Meeting Spot ({vehicle.city})</span>
+                                <select value="" onChange={(e) => e.target.value && setLocationNote(e.target.value)}>
+                                    <option value="">Choose a verified daylight hub…</option>
+                                    {safeSpots.map((s) => (
+                                        <option key={s.id} value={`${s.name} — ${s.address}`}>
+                                            {s.name} ({s.hours})
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
                         <label className="field">
                             <span>Area / Landmark Note (Optional)</span>
                             <input placeholder={`e.g., F-10 Markaz, ${vehicle.city}`} value={locationNote} onChange={(e) => setLocationNote(e.target.value)} />

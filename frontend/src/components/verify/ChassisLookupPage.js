@@ -15,19 +15,25 @@ function ChassisLookupPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [report, setReport] = useState(null);
+    const [stolenCheck, setStolenCheck] = useState(null);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
         setReport(null);
+        setStolenCheck(null);
         setLoading(true);
         try {
-            const res = await api.post('/verify/jdm-chassis', {
-                chassis_number: chassis.trim(),
-                listing_mileage_km: mileage ? Number(mileage) : undefined,
-                paper_claimed_grade: claimedGrade || undefined,
-            });
+            const [res, sRes] = await Promise.all([
+                api.post('/verify/jdm-chassis', {
+                    chassis_number: chassis.trim(),
+                    listing_mileage_km: mileage ? Number(mileage) : undefined,
+                    paper_claimed_grade: claimedGrade || undefined,
+                }),
+                Promise.resolve(api.post('/verify/stolen-check', { chassis_or_reg: chassis.trim() })).catch(() => null),
+            ]);
             setReport(res.data.report);
+            if (sRes?.data?.check) setStolenCheck(sRes.data.check);
         } catch (err) {
             setError(err.response?.data?.error || 'Could not verify this chassis number.');
         } finally {
@@ -144,6 +150,12 @@ function ChassisLookupPage() {
                                     </li>
                                 ))}
                             </ul>
+                        </div>
+                    )}
+                    {stolenCheck && (
+                        <div className={`alert ${stolenCheck.status === 'flagged' ? 'alert-error' : 'alert-info'}`} role="status" style={{ marginTop: '0.85rem' }}>
+                            <strong>Stolen / Snatched Registry Check ({stolenCheck.registry_source}):</strong>{' '}
+                            {stolenCheck.status.toUpperCase()} — {stolenCheck.notes}
                         </div>
                     )}
                 </section>

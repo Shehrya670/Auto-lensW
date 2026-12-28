@@ -60,8 +60,19 @@ function ShowroomPlayer({ embedMode = false }) {
     const [bookingOpen, setBookingOpen] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
     const [fullscreen, setFullscreen] = useState(false);
+    const [trust, setTrust] = useState(null);
     const [chatBusy, setChatBusy] = useState(false);
     const viewerBoxRef = useRef(null);
+
+    useEffect(() => {
+        const uid = data?.seller?.user_id;
+        if (!uid || embedMode) return undefined;
+        let alive = true;
+        Promise.resolve(api.get(`/sellers/${uid}/trust`))
+            .then((r) => { if (alive && r?.data?.trust) setTrust(r.data.trust); })
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [data?.seller?.user_id, embedMode]);
 
     useEffect(() => {
         const onKeyDown = (e) => {
@@ -464,6 +475,21 @@ function ShowroomPlayer({ embedMode = false }) {
                                 {seller.city}
                                 {seller.verification_status === 'verified' ? ' · Verified Dealership' : ''}
                             </p>
+
+                            {trust && (
+                                <div style={{ marginBottom: '0.75rem', fontSize: '0.8rem', color: '#4d6058' }}>
+                                    <div className="showroom-badges" style={{ marginBottom: '0.35rem' }}>
+                                        {(trust.badges || []).map((b) => (
+                                            <span key={b} className="badge badge-pistachio">{b}</span>
+                                        ))}
+                                    </div>
+                                    <div>
+                                        Sold: <strong>{trust.sold_3d_count}</strong>
+                                        {trust.reply_sla_label ? ` · ${trust.reply_sla_label}` : ''}
+                                        {trust.avg_rating ? ` · ★ ${trust.avg_rating}` : ''}
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="showroom-cta-stack">
                                 {!embedMode && availability.is_available && (
