@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FaHandshake } from 'react-icons/fa';
 import api from '../../api';
 import Modal from '../ui/Modal';
@@ -7,11 +7,24 @@ import { formatPKR } from '../../lib/format';
 
 function MakeOfferModal({ open, onClose, vehicle }) {
     const [offeredPrice, setOfferedPrice] = useState(vehicle?.asking_price ? String(Math.round(vehicle.asking_price * 0.96)) : '');
+    const [myVehicles, setMyVehicles] = useState([]);
+    const [exchangeVehicleId, setExchangeVehicleId] = useState('');
     const [exchangeNote, setExchangeNote] = useState('');
     const [message, setMessage] = useState('');
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState('');
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        if (!open || !vehicle?.open_to_exchange) return undefined;
+        let alive = true;
+        api.get('/vehicles/mine')
+            .then((r) => {
+                if (alive) setMyVehicles((r.data?.vehicles || []).filter((v) => v.id !== vehicle.id));
+            })
+            .catch(() => {});
+        return () => { alive = false; };
+    }, [open, vehicle?.open_to_exchange, vehicle?.id]);
 
     if (!open || !vehicle) return null;
 
@@ -24,6 +37,7 @@ function MakeOfferModal({ open, onClose, vehicle }) {
             await api.post('/offers', {
                 vehicle_id: vehicle.id,
                 offered_price: Number(offeredPrice),
+                exchange_vehicle_id: exchangeVehicleId ? Number(exchangeVehicleId) : null,
                 exchange_note: exchangeNote.trim() || undefined,
                 message: message.trim() || undefined,
             });
@@ -58,14 +72,27 @@ function MakeOfferModal({ open, onClose, vehicle }) {
                             />
                         </label>
                         {vehicle.open_to_exchange && (
-                            <label className="field">
-                                <span>Exchange / Trade-In Note (Optional)</span>
-                                <input
-                                    placeholder="e.g., 2019 Suzuki Alto VXL + cash difference"
-                                    value={exchangeNote}
-                                    onChange={(e) => setExchangeNote(e.target.value)}
-                                />
-                            </label>
+                            <>
+                                {myVehicles.length > 0 && (
+                                    <label className="field">
+                                        <span>Link Your AutoLens 3D Car for Trade-In (Optional)</span>
+                                        <select value={exchangeVehicleId} onChange={(e) => setExchangeVehicleId(e.target.value)}>
+                                            <option value="">No linked car (use note below)</option>
+                                            {myVehicles.map((mv) => (
+                                                <option key={mv.id} value={mv.id}>{mv.title} ({formatPKR(mv.asking_price)})</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
+                                <label className="field">
+                                    <span>Exchange / Trade-In Note (Optional)</span>
+                                    <input
+                                        placeholder="e.g., 2019 Suzuki Alto VXL + cash difference"
+                                        value={exchangeNote}
+                                        onChange={(e) => setExchangeNote(e.target.value)}
+                                    />
+                                </label>
+                            </>
                         )}
                         <label className="field">
                             <span>Message to Seller</span>

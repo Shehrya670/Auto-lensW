@@ -27,7 +27,17 @@ function ShowroomMarketplacePage() {
         make: '',
         min_grade: '',
         seller_type: '',
+        transmission: '',
+        fuel_type: '',
+        registration_status: '',
+        max_engine_cc: '',
+        max_owner_count: '',
         max_price: '',
+        max_monthly_installment: '',
+        min_year: '',
+        max_year: '',
+        max_mileage: '',
+        city_radius_km: '',
         sort: 'newest',
         verified_only: false,
         open_to_exchange: false,
@@ -160,9 +170,70 @@ function ShowroomMarketplacePage() {
                         <span>Sort By</span>
                         <select value={filters.sort} onChange={(e) => setFilters({ ...filters, sort: e.target.value })}>
                             <option value="newest">Newest 3D Scans</option>
+                            <option value="best_deal">Best Value / Deal Rating</option>
+                            <option value="biggest_drop">Biggest Price Drop</option>
+                            <option value="highest_grade">Highest Auction Grade</option>
+                            <option value="recently_inspected">Highest Inspection Score</option>
                             <option value="price_asc">Lowest Price</option>
                             <option value="price_desc">Highest Price</option>
                             <option value="mileage_asc">Lowest Mileage</option>
+                        </select>
+                    </label>
+                    <label className="field">
+                        <span>City Radius</span>
+                        <select value={filters.city_radius_km} onChange={(e) => setFilters({ ...filters, city_radius_km: e.target.value })}>
+                            <option value="">Exact City</option>
+                            <option value="50">+50 km Nearby Hubs</option>
+                            <option value="100">+100 km Region</option>
+                        </select>
+                    </label>
+                    <label className="field">
+                        <span>Transmission</span>
+                        <select value={filters.transmission} onChange={(e) => setFilters({ ...filters, transmission: e.target.value })}>
+                            <option value="">Any</option>
+                            <option value="automatic">Automatic</option>
+                            <option value="cvt">CVT</option>
+                            <option value="manual">Manual</option>
+                            <option value="dct">DCT</option>
+                        </select>
+                    </label>
+                    <label className="field">
+                        <span>Fuel Type</span>
+                        <select value={filters.fuel_type} onChange={(e) => setFilters({ ...filters, fuel_type: e.target.value })}>
+                            <option value="">Any</option>
+                            <option value="petrol">Petrol</option>
+                            <option value="hybrid">Hybrid</option>
+                            <option value="phev">PHEV</option>
+                            <option value="electric">Electric</option>
+                            <option value="diesel">Diesel</option>
+                        </select>
+                    </label>
+                    <label className="field">
+                        <span>Registration</span>
+                        <select value={filters.registration_status} onChange={(e) => setFilters({ ...filters, registration_status: e.target.value })}>
+                            <option value="">All</option>
+                            <option value="registered">Registered</option>
+                            <option value="unregistered">Unregistered Import</option>
+                        </select>
+                    </label>
+                    <label className="field">
+                        <span>Max Monthly (PKR)</span>
+                        <input type="number" placeholder="e.g., 120000" value={filters.max_monthly_installment} onChange={(e) => setFilters({ ...filters, max_monthly_installment: e.target.value })} />
+                    </label>
+                    <label className="field">
+                        <span>Max Mileage (km)</span>
+                        <input type="number" placeholder="e.g., 50000" value={filters.max_mileage} onChange={(e) => setFilters({ ...filters, max_mileage: e.target.value })} />
+                    </label>
+                    <label className="field">
+                        <span>Min Year</span>
+                        <input type="number" placeholder="e.g., 2019" value={filters.min_year} onChange={(e) => setFilters({ ...filters, min_year: e.target.value })} />
+                    </label>
+                    <label className="field">
+                        <span>Max Owners</span>
+                        <select value={filters.max_owner_count} onChange={(e) => setFilters({ ...filters, max_owner_count: e.target.value })}>
+                            <option value="">Any</option>
+                            <option value="1">1st Owner Only</option>
+                            <option value="2">Up to 2 Owners</option>
                         </select>
                     </label>
                 </div>

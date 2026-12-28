@@ -405,6 +405,33 @@ router.delete(
     }
 );
 
+// Digital Reservation / 48h Token-Hold Timer (Non-Payment Record — FR-DEAL-04)
+router.post(
+    '/:id/reserve',
+    [
+        param('id').isInt({ min: 1 }).toInt(),
+        body('hold_hours').optional().isInt({ min: 1, max: 168 }).toInt(),
+        body('buyer_user_id').optional({ values: 'null' }).isInt({ min: 1 }).toInt(),
+    ],
+    validate,
+    async (req, res) => {
+        const vehicle = await loadOwnedVehicle(req, res, req.valid.id);
+        if (!vehicle) return undefined;
+        const holdHours = req.valid.hold_hours || 48;
+        const { rows: [updated] } = await pool.query(
+            `UPDATE vehicles_3d
+             SET status = 'reserved',
+                 reserved_for_user_id = $1,
+                 reserved_until = now() + make_interval(hours => $2)
+             WHERE id = $3
+             RETURNING id, slug, status, reserved_for_user_id, reserved_until`,
+            [req.valid.buyer_user_id ?? null, holdHours, vehicle.id]
+        );
+        await audit(req.user.id, 'vehicle3d.reserved_hold', 'vehicle_3d', vehicle.id, { hold_hours: holdHours });
+        return res.json({ success: true, vehicle: updated });
+    }
+);
+
 router.delete('/:id', [param('id').isInt({ min: 1 }).toInt()], validate, async (req, res) => {
     const vehicle = await loadOwnedVehicle(req, res, req.valid.id);
     if (!vehicle) return undefined;

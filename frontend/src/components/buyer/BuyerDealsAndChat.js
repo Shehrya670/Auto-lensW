@@ -178,6 +178,21 @@ function BuyerDealsAndChat({ initialTab = 'messages' }) {
         }
     };
 
+    const downloadDealSummaryPdf = async (offerId) => {
+        setError('');
+        try {
+            const res = await api.get(`/offers/${offerId}/summary.pdf`, { responseType: 'blob' });
+            const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `AutoLens-Deal-Summary-${offerId}.pdf`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+        } catch (err) {
+            setError(err.response?.data?.error || 'Could not download Deal Summary PDF.');
+        }
+    };
+
     const currentThreadSummary = threads.find((t) => Number(t.id) === Number(activeThreadId));
 
     return (
@@ -360,6 +375,9 @@ function BuyerDealsAndChat({ initialTab = 'messages' }) {
                                     <>
                                         <button type="button" className="btn btn-primary btn-sm" onClick={() => setExpandedChecklist(expandedChecklist === o.id ? null : o.id)}>
                                             {expandedChecklist === o.id ? 'Hide Transfer Checklist' : 'Open Transfer Checklist'}
+                                        </button>
+                                        <button type="button" className="btn btn-outline btn-sm" onClick={() => downloadDealSummaryPdf(o.id)}>
+                                            <FaFileSignature aria-hidden="true" /> Deal Summary PDF
                                         </button>
                                         <button type="button" className="btn btn-outline btn-sm" onClick={() => triggerEscrowStub(o)}>
                                             Safe-Pay Escrow (Phase 2 Stub)

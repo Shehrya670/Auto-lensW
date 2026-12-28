@@ -15,6 +15,7 @@ const { notify, audit } = require('../middleware/dealer');
 const { validate } = require('../middleware/validate');
 const { calculateCarFinance, calculateMonthlyTco } = require('../services/financeCalculator');
 const { detectScamSignals } = require('../services/aiConciergeService');
+const { generateOfferSummaryPdfBuffer } = require('../services/qrPdfService');
 
 // ── 1. Saved 3D Vehicles Shortlist (/api/saved-vehicles) ─────────────────────
 const savedVehiclesRouter = express.Router();
@@ -381,6 +382,28 @@ offersRouter.post(
         });
     }
 );
+
+// Shareable Digital Offer Sheet / Deal Summary PDF (FR-DEAL-06)
+offersRouter.get('/:id/summary.pdf', [param('id').isInt({ min: 1 }).toInt()], validate, async (req, res) => {
+    const { rows } = await pool.query(
+        `SELECT o.*, v.slug AS vehicle_slug, v.title AS vehicle_title, v.asking_price, v.city,
+                (SELECT tc.items_json FROM transfer_checklists tc WHERE tc.offer_id = o.id LIMIT 1) AS checklist_items
+         FROM vehicle_offers o
+         JOIN vehicles_3d v ON v.id = o.vehicle_id
+         WHERE o.id = $1 AND (o.buyer_user_id = $2 OR o.seller_user_id = $2)`,
+        [req.valid.id, req.user.id]
+    );
+    if (!rows.length) return res.status(404).json({ success: false, error: 'Offer not found' });
+    const row = rows[0];
+    const pdfBuf = generateOfferSummaryPdfBuffer({
+        offer: row,
+        vehicle: { slug: row.vehicle_slug, title: row.vehicle_title, asking_price: row.asking_price, city: row.city },
+        checklist: Array.isArray(row.checklist_items) ? row.checklist_items : [],
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="AutoLens-Deal-Summary-${row.id}.pdf"`);
+    return res.status(200).send(pdfBuf);
+});
 
 // ── 4. Test Drive & Physical Inspection Bookings (/api/bookings) ─────────────
 const bookingsRouter = express.Router();

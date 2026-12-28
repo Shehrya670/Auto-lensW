@@ -116,10 +116,41 @@ function generateWindshieldQrPdfBuffer({ vehicle, showroomUrl }) {
     });
 }
 
+/** Generates shareable Digital Offer Sheet / Deal Summary PDF (FR-DEAL-06). */
+function generateOfferSummaryPdfBuffer({ offer, vehicle, checklist = [] }) {
+    const agreed = Number(offer.counter_price || offer.offered_price || 0);
+    const lines = [
+        `Offer Ref: #${offer.id}   |   Status: ${String(offer.status || 'pending').toUpperCase()}`,
+        `Vehicle: ${vehicle.title} (${vehicle.city || 'Pakistan'})`,
+        `Agreed / Offered Price: PKR ${agreed.toLocaleString('en-US')}`,
+        `Asking Price: PKR ${Number(vehicle.asking_price || 0).toLocaleString('en-US')}`,
+        offer.exchange_note ? `Exchange / Trade-In Note: ${offer.exchange_note}` : 'Exchange / Trade-In: None',
+        `Issued: ${new Date().toISOString().slice(0, 10)}`,
+        '----------------------------------------------------------------------',
+        'Pakistan Biometric Transfer & Closing Checklist:',
+        ...(checklist.length
+            ? checklist.map((it) => `  [${it.done ? 'X' : ' '}] ${it.label}`)
+            : [
+                  '  [ ] Verify original Smart Card / Excise File & Token Tax',
+                  '  [ ] Physically match Chassis & Engine number',
+                  '  [ ] Complete NADRA Biometric Transfer Slip',
+              ]),
+        '----------------------------------------------------------------------',
+        'AutoLens Safety Reminder: Never send advance token money online',
+        'before physically inspecting the car and verifying original documents.',
+    ];
+    return buildSinglePagePdf({
+        title: 'AUTOLENS DEAL SUMMARY SHEET',
+        subtitle: `Private In-Person Handover Reference — ${vehicle.slug || ''}`,
+        lines,
+    });
+}
+
 module.exports = {
     escapePdfText,
     buildQrPdfOps,
     buildSinglePagePdf,
     generateQrDataUrl,
     generateWindshieldQrPdfBuffer,
+    generateOfferSummaryPdfBuffer,
 };

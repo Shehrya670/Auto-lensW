@@ -51,6 +51,16 @@ function MyListings() {
         }
     };
 
+    const reserveHold48h = async (id) => {
+        try {
+            const res = await api.post(`/vehicles/${id}/reserve`, { hold_hours: 48 });
+            setVehicles((prev) => prev.map((v) => (v.id === id ? { ...v, status: 'reserved', reserved_until: res.data.vehicle.reserved_until } : v)));
+            toast.success('Reserved with 48h digital hold timer');
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Could not reserve listing');
+        }
+    };
+
     const deleteDraft = async (id) => {
         if (!window.confirm('Delete this draft 3D vehicle?')) return;
         try {
@@ -124,6 +134,9 @@ function MyListings() {
                                         {v.status.toUpperCase()}
                                     </span>
                                     <span className="badge badge-tint">{v.verification_status}</span>
+                                    {v.status === 'reserved' && v.reserved_until && (
+                                        <span className="badge badge-tint">Hold until {String(v.reserved_until).slice(0, 10)}</span>
+                                    )}
                                 </div>
 
                                 {editingId === v.id && (
@@ -148,7 +161,7 @@ function MyListings() {
                                         <button type="button" className="action-btn" onClick={() => changeStatus(v.id, 'paused')}>
                                             <FaPause aria-hidden="true" /> Pause
                                         </button>
-                                        <button type="button" className="action-btn" onClick={() => changeStatus(v.id, 'reserved')}>Reserve</button>
+                                        <button type="button" className="action-btn" onClick={() => reserveHold48h(v.id)}>Reserve 48h</button>
                                     </>
                                 )}
                                 {v.status !== 'sold' && (

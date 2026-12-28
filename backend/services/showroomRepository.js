@@ -30,6 +30,14 @@ const mapVehicleRow = (r) => ({
     hotspot_count: r.hotspot_count !== undefined ? Number(r.hotspot_count) : undefined,
 });
 
+const NEARBY_CITIES = {
+    islamabad: ['Islamabad', 'Rawalpindi'],
+    rawalpindi: ['Rawalpindi', 'Islamabad'],
+    lahore: ['Lahore', 'Gujranwala', 'Sheikhupura'],
+    karachi: ['Karachi', 'Hyderabad'],
+    peshawar: ['Peshawar', 'Mardan'],
+};
+
 async function listPublicShowrooms(filters = {}) {
     const where = [MARKETPLACE_LIVE_SQL];
     const params = [];
@@ -44,7 +52,12 @@ async function listPublicShowrooms(filters = {}) {
         const idx = params.length;
         where[where.length - 1] = `(v.title ILIKE $${idx} OR v.make ILIKE $${idx} OR v.model ILIKE $${idx} OR COALESCE(v.variant_name, '') ILIKE $${idx})`;
     }
-    if (filters.city) add('LOWER(v.city) = LOWER(?)', filters.city);
+    if (filters.city) {
+        const radius = Number(filters.city_radius_km || 0);
+        const cluster = radius >= 30 ? NEARBY_CITIES[String(filters.city).toLowerCase()] : null;
+        if (cluster) add('v.city = ANY(?)', cluster);
+        else add('LOWER(v.city) = LOWER(?)', filters.city);
+    }
     if (filters.make) add('LOWER(v.make) = LOWER(?)', filters.make);
     if (filters.body_type) add('v.body_type = ?', filters.body_type);
     if (filters.verified_only) where.push(`v.verification_status = 'verified'`);
@@ -59,6 +72,16 @@ async function listPublicShowrooms(filters = {}) {
     if (filters.min_year) add('v.model_year >= ?', Number(filters.min_year));
     if (filters.max_year) add('v.model_year <= ?', Number(filters.max_year));
     if (filters.max_mileage) add('v.mileage_km <= ?', Number(filters.max_mileage));
+    if (filters.transmission) add('v.transmission = ?', filters.transmission);
+    if (filters.fuel_type) add('v.fuel_type = ?', filters.fuel_type);
+    if (filters.registration_status) add('v.registration_status = ?', filters.registration_status);
+    if (filters.max_engine_cc) add('v.engine_cc <= ?', Number(filters.max_engine_cc));
+    if (filters.max_owner_count) add('COALESCE(v.owner_count, 1) <= ?', Number(filters.max_owner_count));
+    if (filters.max_monthly_installment) {
+        // Approximate max price from 30% down, 5yr @ 17.75% Islamic financing factor (~0.0252/mo per financed PKR)
+        const estMaxPrice = Math.round((Number(filters.max_monthly_installment) / 0.0252) / 0.7);
+        add('v.asking_price <= ?', estMaxPrice);
+    }
     if (filters.seller_type === 'dealer') where.push('v.dealer_id IS NOT NULL');
     if (filters.seller_type === 'individual') where.push('v.dealer_id IS NULL');
     if (filters.min_grade) {
@@ -70,6 +93,10 @@ async function listPublicShowrooms(filters = {}) {
         price_asc: 'v.asking_price ASC, v.id DESC',
         price_desc: 'v.asking_price DESC, v.id DESC',
         mileage_asc: 'COALESCE(v.mileage_km, 9999999) ASC, v.id DESC',
+        best_deal: 'v.asking_price ASC, v.id DESC',
+        biggest_drop: 'COALESCE((SELECT ph.drop_pct FROM vehicle_price_history ph WHERE ph.vehicle_id = v.id ORDER BY ph.changed_at DESC LIMIT 1), 0) DESC, v.id DESC',
+        highest_grade: `CASE WHEN v.auction_grade ~ '^[0-9]+(\\.[0-9]+)?$' THEN v.auction_grade::numeric ELSE 0 END DESC, v.id DESC`,
+        recently_inspected: 'COALESCE(v.inspection_score, 0) DESC, v.id DESC',
     };
     const orderBy = sortMap[filters.sort] || sortMap.newest;
 
